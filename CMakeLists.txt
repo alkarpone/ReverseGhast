@@ -1,0 +1,72 @@
+cmake_minimum_required(VERSION 3.22)
+project(ReverseGhast VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(REVERSEGHAST_JUCE_PATH "$ENV{JUCE_DIR}" CACHE PATH "Path to a shared JUCE 8.0.14 source checkout")
+if(NOT EXISTS "${REVERSEGHAST_JUCE_PATH}/CMakeLists.txt")
+    message(FATAL_ERROR "Set REVERSEGHAST_JUCE_PATH to a JUCE 8.0.14 source checkout.")
+endif()
+add_subdirectory("${REVERSEGHAST_JUCE_PATH}" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
+
+set(reverseghast_formats VST3 Standalone)
+if(APPLE)
+    list(APPEND reverseghast_formats AU)
+endif()
+
+juce_add_plugin(ReverseGhast
+    PRODUCT_NAME "ReverseGhast"
+    COMPANY_NAME "Vojta"
+    BUNDLE_ID "com.alkarpone.reverseghast"
+    PLUGIN_MANUFACTURER_CODE RgAu
+    PLUGIN_CODE RvGh
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    VST3_CATEGORIES Instrument Synth
+    AU_MAIN_TYPE kAudioUnitType_MusicDevice
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    FORMATS ${reverseghast_formats})
+
+target_sources(ReverseGhast PRIVATE
+    Source/PluginProcessor.cpp
+    Source/DSP/BodyProcessor.cpp
+    Source/DSP/ClipperProcessor.cpp
+    Source/DSP/DistortionStageProcessor.cpp
+    Source/DSP/EnvelopeFollower.cpp
+    Source/DSP/FlangerProcessor.cpp
+    Source/DSP/MotionLFO.cpp
+    Source/DSP/NotchBankProcessor.cpp
+    Source/DSP/OutputProtection.cpp
+    Source/DSP/PhaserFilterProcessor.cpp
+    Source/DSP/PostEQProcessor.cpp
+    Source/DSP/PreEQProcessor.cpp
+    Source/DSP/SpectrumAnalysis.cpp
+    Source/DSP/SubProcessor.cpp
+    Source/DSP/TextureProcessor.cpp
+    Source/DSP/ThreeBandCrossover.cpp)
+
+target_compile_definitions(ReverseGhast PUBLIC
+    JUCE_STRICT_REFCOUNTEDPOINTER=1
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+target_compile_options(ReverseGhast PRIVATE "$<$<CXX_COMPILER_ID:MSVC>:/bigobj>")
+target_link_libraries(ReverseGhast
+    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PUBLIC juce::juce_recommended_config_flags)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(ReverseGhastTests Tests/DspTests.cpp)
+    target_include_directories(ReverseGhastTests PRIVATE
+        Source "$<TARGET_PROPERTY:ReverseGhast,INCLUDE_DIRECTORIES>")
+    target_compile_definitions(ReverseGhastTests PRIVATE
+        "$<TARGET_PROPERTY:ReverseGhast,COMPILE_DEFINITIONS>")
+    target_link_libraries(ReverseGhastTests PRIVATE ReverseGhast)
+    add_test(NAME ReverseGhast.Dsp COMMAND ReverseGhastTests)
+endif()

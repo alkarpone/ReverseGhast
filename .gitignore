@@ -1,3 +1,10 @@
+# Local CMake and plugin output
+/build/
+/out/
+/CMakeUserPresets.json
+*.vst3/
+*.component/
+
 # Prerequisites
 *.d
 
