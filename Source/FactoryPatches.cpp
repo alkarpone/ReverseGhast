@@ -1,4 +1,5 @@
 #include "FactoryPatches.h"
+#include "PluginProcessor.h"
 
 namespace reverseghast
 {
@@ -174,6 +175,35 @@ namespace reverseghast
                 { P::kAmpDecay, 380 }, { P::kClick, 15 }, { P::kLevel, -20 }, { P::kBypass, 0 },
                 { P::kHold, 90 }, { P::kRecovery, 325 }, { P::kCurve, 1 }, { P::kFade, 32 },
                 { P::ampDelay, 120 }, { P::ampRise, 320 }, { P::ampSustain, 79 }
+            } },
+            { "Pulsating Reverse", {
+                { P::oscAWave, 4 }, { P::filterCutoff, 1500 }, { P::voiceOutput, -14 },
+                { P::ampSustain, 65 }, { P::oscALevel, 45 }, { P::liBypass, 0 }
+            } },
+            { "Industrial Movement", {
+                { P::distBypass, 0 }, { P::distMidABypass, 0 }, { P::distMidAAlgorithm, mode (A::wavefold) },
+                { P::distMidADrive, 14 }, { P::voiceOutput, -15 }, { P::ampSustain, 58 },
+                { P::imBypass, 0 }, { P::oscAVoices, 3 }, { P::oscASpread, 52 }, { P::liBypass, 0 }
+            } },
+            { "Chaotic Grinder", {
+                { P::distBypass, 0 }, { P::distMidABypass, 0 }, { P::distMidAAlgorithm, mode (A::wavefold) },
+                { P::distMidADrive, 16 }, { P::distMidAShape, 45 }, { P::filterCutoff, 2400 },
+                { P::voiceOutput, -16 }, { P::ampSustain, 55 }, { P::liBypass, 0 }
+            } },
+            { "Evolving Warehouse", {
+                { P::oscAVoices, 5 }, { P::oscASpread, 65 }, { P::imBypass, 0 }, { P::exBypass, 0 },
+                { P::ampSustain, 60 }, { P::filterCutoff, 1100 }, { P::voiceOutput, -15 }, { P::liBypass, 0 }
+            } },
+            { "Rhythmic Distortion", {
+                { P::distBypass, 0 }, { P::distMidABypass, 0 }, { P::distMidAAlgorithm, mode (A::wavefold) },
+                { P::distMidADrive, 13 }, { P::kTrigger, 3 }, { P::kRoute, 2 }, { P::kPreviewTrigger, 1 },
+                { P::kBypass, 0 }, { P::kRecovery, 190 }, { P::ampSustain, 64 }, { P::voiceOutput, -15 }, { P::liBypass, 0 }
+            } },
+            { "Neuro Reverse", {
+                { P::oscAWave, 4 }, { P::oscAVoices, 3 }, { P::oscASpread, 50 }, { P::filterCutoff, 950 },
+                { P::filterResonance, 1.8f }, { P::ampSustain, 65 }, { P::distBypass, 0 },
+                { P::distMidABypass, 0 }, { P::distMidAAlgorithm, mode (A::wavefold) }, { P::distMidADrive, 9 },
+                { P::exBypass, 0 }, { P::imBypass, 0 }, { P::voiceOutput, -17 }, { P::liBypass, 0 }
             } }
         };
     }
@@ -209,5 +239,93 @@ namespace reverseghast
                 parameter->endChangeGesture();
             }
         }
+    }
+
+    void loadFactoryPatch (PluginProcessor& processor, int patchIndex)
+    {
+        if (! juce::isPositiveAndBelow (patchIndex, static_cast<int> (std::size (patches))))
+            return;
+        loadFactoryPatch (processor.parameterState(), patchIndex);
+        processor.kickBass().samples().load ({});
+        mod::Config config;
+        auto& s = config.sources;
+        const auto route = [&] (int source, P target, float depth, mod::Polarity polarity = mod::Polarity::native)
+        {
+            mod::Route r;
+            r.source = source;
+            r.destination = target;
+            r.depth = depth;
+            r.polarity = polarity;
+            config.add (r);
+        };
+        switch (patchIndex - (static_cast<int> (std::size (patches)) - 6))
+        {
+            case 0:
+                s.lfos[0].rate = { 2, true, 8 };
+                s.lfos[0].waveform = mod::triangle;
+                route (0, P::oscAWidth, 0.6f);
+                route (0, P::filterCutoff, 0.36f);
+                route (0, P::oscALevel, 0.23f);
+                break;
+            case 1:
+                s.lfos[0].waveform = mod::sawDown;
+                s.lfos[0].rate.hz = 1.7f;
+                s.lfos[0].smoothing = 8;
+                s.sequences[0].count = 5;
+                s.sequences[0].order = mod::pingPong;
+                s.sequences[0].pattern = {{ { 0.1f }, { -0.5f }, { 0.9f }, { -0.2f }, { 0.7f } }};
+                route (0, P::distMidADrive, 0.62f);
+                route (mod::stepFirst, P::imWidth, 0.35f);
+                break;
+            case 2:
+                s.randoms[0].mode = mod::smooth;
+                s.randoms[0].rate.hz = 6;
+                s.randoms[0].seed = 49121;
+                s.randoms[0].retrigger = true;
+                s.randoms[1].mode = mod::walk;
+                s.randoms[1].rate.hz = 32;
+                route (mod::randomFirst, P::distMidAShape, 0.68f);
+                route (mod::randomFirst + 1, P::filterCutoff, 0.76f);
+                route (mod::randomFirst, P::oscBFine, 0.12f);
+                break;
+            case 3:
+                s.lfos[0].waveform = mod::custom;
+                s.lfos[0].rate.hz = 0.22f;
+                s.lfos[0].curve.points[1] = { 0.71f, 1, -0.5f };
+                s.envelopes[0].mode = mod::breakpoint;
+                s.envelopes[0].duration = 3700.0f;
+                s.envelopes[0].loop = true;
+                s.envelopes[0].curve.points[2].y = 0.0f;
+                route (0, P::imWidth, 0.35f);
+                route (mod::envelopeFirst, P::exAmount, 0.52f);
+                route (mod::envelopeFirst, P::filterCutoff, 0.42f);
+                break;
+            case 4:
+                s.sequences[0].count = 4;
+                s.sequences[0].trigger = mod::midi;
+                s.sequences[0].swing = 0.15f;
+                s.sequences[0].glide = 0.2f;
+                s.sequences[0].pattern = {{ { 1 }, { -0.5f }, { 0.7f }, { 0.2f } }};
+                s.followers[0].tap = static_cast<int> (mod::Tap::preview);
+                s.followers[0].normalization = 0.15f;
+                route (mod::stepFirst, P::distMidADrive, 0.7f);
+                route (mod::stepFirst, P::kRecovery, 0.28f);
+                route (mod::followerFirst, P::kDepth, -0.45f);
+                break;
+            case 5:
+                s.envelopes[0].mode = mod::stages;
+                s.envelopes[0].holdTime = 20;
+                s.envelopes[0].tension = -0.4f;
+                s.lfos[0].waveform = mod::pulse;
+                s.lfos[0].width = 0.28f;
+                s.lfos[0].rate = { 1, true, 9 };
+                route (mod::envelopeFirst, P::filterCutoff, 0.7f);
+                route (0, P::oscAWidth, 0.29f);
+                route (0, P::exDrive, 0.45f);
+                route (mod::midiFirst + mod::wheel, P::imWidth, 0.55f);
+                break;
+            default: break;
+        }
+        processor.modulationEngine().replace (config, true);
     }
 }

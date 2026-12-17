@@ -161,3 +161,18 @@ format-level addition, so hosts may need to rescan a previously cached VST3.
 At Phase 05 start the promoted ReverseGhast graph matched
 `9e205f6563ac898695df6b2d6ab214f6721dcfe7`. Indexing the new sources requires
 publishing the Phase 05 commit to the connected repository.
+
+## Phase 06 reuse and presets
+
+The modulation engine reuses `MotionTiming` for the established subdivision
+ordering, `BiquadCoefficients` and `BiquadHistory` for follower band limiting,
+and the existing processor clock, MIDI parser convention, parameter metadata
+and smoothing ramps. The dedicated modulators, breakpoint lookup tables,
+route compiler and development editor live in ReverseGhast. PhaseScar stays
+outside the build.
+
+All 521 parameter IDs, version hints, state root and reported plugin latency
+carry forward. The modulation child uses schema version 1 and stores source
+and destination string IDs. Earlier states start with an empty matrix.
+The six new built-in patches load their base parameter values and modulation
+together. Original factory patches clear the previous modulation setup.

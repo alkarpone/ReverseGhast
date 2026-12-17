@@ -50,12 +50,14 @@ namespace reverseghast::dsp
             DuckTarget target = DuckTarget::combined;
             float subDepth = 1;
             BreakpointCurve custom;
+            bool latchTiming = false;
         } shape;
         struct Adaptive
         {
             bool enabled = false;
             float amount = 0.75f, minimum = 35, maximum = 320, threshold = -36;
             float speed = 75, attack = 4, hold = 25, maximumDb = 18, wet = 1;
+            bool latchTiming = false;
         } adaptive;
         struct Band
         {

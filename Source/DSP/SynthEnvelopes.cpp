@@ -29,11 +29,19 @@ namespace reverseghast::dsp
     {
         const auto delay = settings.delay.seconds (settings.sync, bpm);
         const auto hold = settings.hold.seconds (settings.sync, bpm);
-        delayStep   = delay > 0.0 ? stepFor (delay, rate) : 0.0;
-        holdStep    = hold > 0.0 ? stepFor (hold, rate) : 0.0;
-        riseStep    = stepFor (std::max (minimumRampSeconds, settings.rise.seconds (settings.sync, bpm)), rate);
-        fadeStep    = stepFor (std::max (minimumRampSeconds, settings.fade.seconds (settings.sync, bpm)), rate);
-        releaseStep = stepFor (std::max (minimumRampSeconds, settings.release.seconds (settings.sync, bpm)), rate);
+        pendingDelay   = delay > 0.0 ? stepFor (delay, rate) : 0.0;
+        pendingHold    = hold > 0.0 ? stepFor (hold, rate) : 0.0;
+        pendingRise    = stepFor (std::max (minimumRampSeconds, settings.rise.seconds (settings.sync, bpm)), rate);
+        pendingFade    = stepFor (std::max (minimumRampSeconds, settings.fade.seconds (settings.sync, bpm)), rate);
+        pendingRelease = stepFor (std::max (minimumRampSeconds, settings.release.seconds (settings.sync, bpm)), rate);
+        if (! settings.latchTiming)
+        {
+            delayStep = pendingDelay;
+            riseStep = pendingRise;
+            holdStep = pendingHold;
+            fadeStep = pendingFade;
+            releaseStep = pendingRelease;
+        }
         configuredCurve = settings.curve;
         if (configured)
             sustain.setTargetValue (settings.sustain);
@@ -57,6 +65,10 @@ namespace reverseghast::dsp
     void ReverseEnvelope::trigger() noexcept
     {
         value = 0.0f;
+        delayStep = pendingDelay;
+        riseStep = pendingRise;
+        holdStep = pendingHold;
+        fadeStep = pendingFade;
         activeCurve = configuredCurve;
         enter (delayStep > 0.0 ? Stage::delay : Stage::rise);
     }
@@ -66,6 +78,7 @@ namespace reverseghast::dsp
         if (stage == Stage::idle || stage == Stage::release)
             return;
 
+        releaseStep = pendingRelease;
         releaseStart = value;
         enter (value > 0.0f ? Stage::release : Stage::idle);
     }
@@ -143,8 +156,13 @@ namespace reverseghast::dsp
     {
         const auto delay = settings.delay.seconds (settings.sync, bpm);
         const auto duration = settings.duration.seconds (settings.sync, bpm);
-        delayStep = delay > 0.0 ? stepFor (delay, rate) : 0.0;
-        sweepStep = stepFor (std::max (ReverseEnvelope::minimumRampSeconds, duration), rate);
+        pendingDelay = delay > 0.0 ? stepFor (delay, rate) : 0.0;
+        pendingSweep = stepFor (std::max (ReverseEnvelope::minimumRampSeconds, duration), rate);
+        if (! settings.latchTiming)
+        {
+            delayStep = pendingDelay;
+            sweepStep = pendingSweep;
+        }
         configuredCurve = settings.curve;
     }
 
@@ -152,6 +170,8 @@ namespace reverseghast::dsp
     {
         progress = 0.0;
         activeCurve = configuredCurve;
+        delayStep = pendingDelay;
+        sweepStep = pendingSweep;
         onsetFraction = std::min (0.25, 0.002 * rate * sweepStep);
         stage = delayStep > 0.0 ? Stage::delay : Stage::sweep;
     }

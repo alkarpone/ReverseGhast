@@ -31,6 +31,7 @@ namespace reverseghast::dsp
         double rate = 44100.0, progress = 0.0;
         double delayStep = 0.0, riseStep = 0.0, holdStep = 0.0;
         double fadeStep = 0.0, releaseStep = 0.0;
+        double pendingDelay = 0, pendingRise = 0, pendingHold = 0, pendingFade = 0, pendingRelease = 0;
         float value = 0.0f, releaseStart = 0.0f;
         bool configured = false;
     };
@@ -50,5 +51,6 @@ namespace reverseghast::dsp
         Curve configuredCurve = Curve::exponential, activeCurve = Curve::exponential;
         double rate = 44100.0, progress = 0.0;
         double delayStep = 0.0, sweepStep = 0.0, onsetFraction = 0.0;
+        double pendingDelay = 0, pendingSweep = 0;
     };
 }

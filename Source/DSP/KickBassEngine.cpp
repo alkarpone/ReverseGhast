@@ -94,12 +94,14 @@ namespace reverseghast::dsp
         finish();
     }
 
-    bool KickBassEngine::begin (const KickSettings& s, const KickClock& clock, int count, bool hasSidechain) noexcept
+    bool KickBassEngine::begin (const KickSettings& s, const KickClock& clock, int count, bool hasSidechain, bool modulationTrigger) noexcept
     {
         blockSize = count;
+        forceTrigger = modulationTrigger && s.rhythm.trigger == KickTrigger::midi;
+        previewAvailableForBlock = false;
         const auto needsGrid = s.rhythm.trigger == KickTrigger::grid || s.rhythm.timing == BassTiming::grid
                             || (s.preview.route != PreviewRoute::off && s.preview.trigger == PreviewTrigger::grid);
-        if (! activeOutput && ! hasSidechain && ! needsGrid && s.rhythm.timing != BassTiming::kick
+        if (! activeOutput && ! forceTrigger && ! hasSidechain && ! needsGrid && s.rhythm.timing != BassTiming::kick
             && s.shape.bypass && ! s.adaptive.enabled && s.bands.bypass && ! s.spectrum.monitor && s.spectrum.bypass
             && s.preview.route == PreviewRoute::off && ! s.phase.inverted && s.phase.delay <= 0.0f)
         {
@@ -108,8 +110,6 @@ namespace reverseghast::dsp
             return false;
         }
         const auto oldRoute = settings.preview.route;
-        const auto rangeChanged = fresh || s.spectrum.low != settings.spectrum.low || s.spectrum.high != settings.spectrum.high;
-        settings = s;
         gridNeeded = needsGrid;
         const auto discontinuity = grid.begin (gridNeeded ? clock : KickClock {}, count, rate, s.rhythm);
         if (discontinuity && s.rhythm.trigger == KickTrigger::grid)
@@ -121,10 +121,20 @@ namespace reverseghast::dsp
             previewDetector.reset();
         externalDetector.configure (s.detector);
         previewDetector.configure (s.detector);
-        fixed.configure (s.shape, clock.bpm);
-        adaptive.configure (s.adaptive);
-        preview.configure (s.preview, s.preview.useSample && s.preview.route != PreviewRoute::off ? sampleStore.pinForBlock() : nullptr);
+        const auto* sample = s.preview.useSample && s.preview.route != PreviewRoute::off ? sampleStore.pinForBlock() : nullptr;
+        previewAvailableForBlock = s.preview.route != PreviewRoute::off && (! s.preview.useSample || sample != nullptr);
+        preview.configure (s.preview, sample);
         manual = playRequest.exchange (false, std::memory_order_relaxed);
+        updateControls (s, clock.bpm);
+        return discontinuity;
+    }
+
+    void KickBassEngine::updateControls (const KickSettings& s, double bpm) noexcept
+    {
+        const auto rangeChanged = fresh || s.spectrum.low != settings.spectrum.low || s.spectrum.high != settings.spectrum.high;
+        settings = s;
+        fixed.configure (s.shape, bpm);
+        adaptive.configure (s.adaptive);
 
         const auto bandEnabled = ! s.bands.bypass && std::any_of (s.bands.band.begin(), s.bands.band.end(),
             [] (const KickSettings::Band& band) { return ! band.bypass && band.depth > 0.0f; });
@@ -164,7 +174,7 @@ namespace reverseghast::dsp
         set (adaptBlend, s.adaptive.enabled ? s.adaptive.amount : 0.0f, fresh);
         set (mainWeight, s.shape.target == DuckTarget::sub ? 0.0f : 1.0f, fresh);
         set (subWeight, s.shape.target != DuckTarget::main ? s.shape.subDepth : 0.0f, fresh);
-        activeInput = hasSidechain || gridNeeded || ! s.shape.bypass || s.adaptive.enabled || bandEnabled
+        activeInput = forceTrigger || sideConnected || gridNeeded || ! s.shape.bypass || s.adaptive.enabled || bandEnabled
                    || listen || s.rhythm.timing == BassTiming::kick || s.preview.route != PreviewRoute::off;
         const auto outputNeeded = activeInput || drain > 0 || active (audible) || active (delay) || active (bandWet)
                                || spectralActive != 0 || s.phase.inverted || polarity.isSmoothing();
@@ -172,7 +182,6 @@ namespace reverseghast::dsp
             std::fill (fineLine.begin(), fineLine.end(), DistortionEngine::Stems {});
         activeOutput = outputNeeded;
         fresh = false;
-        return discontinuity;
     }
 
     bool KickBassEngine::next (Frame& frame, int offset, Stereo input, bool midiTrigger) noexcept
@@ -213,6 +222,7 @@ namespace reverseghast::dsp
         telemetry.adaptiveDb = std::max (telemetry.adaptiveDb * peakDecay, reductionDb (adaptiveDepth));
         frame.external = input;
         frame.preview = detectorPreview;
+        frame.rawPreview = sound;
         frame.audible = scale (sound, audible.getNextValue());
         frame.monitorKick = sum (input, sound);
         frame.mainReduction = reduction * mainWeight.getNextValue();

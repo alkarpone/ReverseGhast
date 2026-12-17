@@ -217,8 +217,10 @@ namespace reverseghast::dsp
     {
         settings = s;
         const auto scale = rate * (s.sync ? 0.6 / StageTime::validTempo (bpm) : 0.001);
-        lengths = { 0, s.offset * scale, std::max (0.0015 * rate, s.attack * scale), s.hold * scale,
+        pendingLengths = { 0, s.offset * scale, std::max (0.0015 * rate, s.attack * scale), s.hold * scale,
                     std::max (0.0015 * rate, s.recovery * scale), s.fade * scale };
+        if (! s.latchTiming || stage == Stage::idle)
+            lengths = pendingLengths;
         set (depth, s.bypass ? 0.0f : s.depth * s.wet, fresh);
         fresh = false;
     }
@@ -237,6 +239,7 @@ namespace reverseghast::dsp
             const auto busy = stage != Stage::idle;
             if (! busy || settings.retrigger == DuckRetrigger::restart)
             {
+                lengths = pendingLengths;
                 stage = Stage::waiting;
                 progress = 0;
                 curve = settings.custom;
@@ -245,6 +248,7 @@ namespace reverseghast::dsp
             }
             else if (settings.retrigger == DuckRetrigger::extend && stage >= Stage::hold)
             {
+                lengths = pendingLengths;
                 stage = Stage::attack;
                 progress = 0;
                 attackStart = current;
@@ -298,10 +302,17 @@ namespace reverseghast::dsp
 
     void AdaptiveDuck::configure (const KickSettings::Adaptive& s) noexcept
     {
-        attack = std::max (samples (rate, 1.5f), samples (rate, s.attack));
-        hold = samples (rate, s.hold);
-        minimum = samples (rate, s.minimum);
-        maximum = std::max (minimum, samples (rate, s.maximum));
+        nextAttack = std::max (samples (rate, 1.5f), samples (rate, s.attack));
+        nextHold = samples (rate, s.hold);
+        nextMinimum = samples (rate, s.minimum);
+        nextMaximum = std::max (nextMinimum, samples (rate, s.maximum));
+        if (! s.latchTiming || ! active)
+        {
+            attack = nextAttack;
+            hold = nextHold;
+            minimum = nextMinimum;
+            maximum = nextMaximum;
+        }
         threshold = amplitude (s.threshold);
         speed = std::max (0.0f, 1.0f - coefficient (rate, s.speed / 3.0f));
         set (depth, s.enabled ? (1.0f - amplitude (-s.maximumDb)) * s.wet : 0.0f, fresh);
@@ -312,6 +323,10 @@ namespace reverseghast::dsp
     {
         if (trigger && dsp::active (depth))
         {
+            attack = nextAttack;
+            hold = nextHold;
+            minimum = nextMinimum;
+            maximum = nextMaximum;
             active = true;
             releasing = false;
             age = releaseAge = 0;

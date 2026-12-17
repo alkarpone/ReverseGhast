@@ -76,7 +76,7 @@ namespace reverseghast::dsp
 
     void LoudnessEngine::process (const DistortionEngine::StemBlock& input, const TimingChunk& info,
                                   int count, float* left, float* right, KickBassEngine* kick,
-                                  const KickBassEngine::Chunk* kickInput) noexcept
+                                  const KickBassEngine::Chunk* kickInput, StereoChunk* processedBass) noexcept
     {
         DistortionEngine::Samples sub {};
         for (int i = 0; i < count; ++i)
@@ -97,20 +97,15 @@ namespace reverseghast::dsp
         }
 
         exciter.process (samples, count, settings.exciter);
-        if (kick != nullptr && kickInput != nullptr && kick->needsOutput())
+        const auto shapeBass = kick != nullptr && kickInput != nullptr && kick->needsOutput();
+        for (int i = 0; i < count; ++i)
         {
-            for (int i = 0; i < count; ++i)
-                samples[i] = imager.next (samples[i]);
-            kick->process (samples, sub, *kickInput, count);
+            const auto main = imager.next (samples[i]);
+            const Stereo combined { main.left + sub[i], main.right + sub[i] };
+            if (processedBass != nullptr) (*processedBass)[i] = combined;
+            samples[i] = shapeBass ? main : combined;
         }
-        else
-        {
-            for (int i = 0; i < count; ++i)
-            {
-                const auto main = imager.next (samples[i]);
-                samples[i] = { main.left + sub[i], main.right + sub[i] };
-            }
-        }
+        if (shapeBass) kick->process (samples, sub, *kickInput, count);
 
         clipper.process (samples, count, settings.clip);
         const auto blockDecay = static_cast<float> (std::pow (peakDecay, count));

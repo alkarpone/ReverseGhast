@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "FactoryPatches.h"
 #include "KickBassDisplay.h"
+#include "ModulationDisplay.h"
 #include "PluginProcessor.h"
 #include "DSP/SpectrumAnalysis.h"
 #include "DSP/ThreeBandCrossover.h"
@@ -747,7 +748,7 @@ namespace reverseghast
                 const auto* loudness = dynamic_cast<LoudnessControls*> (getCurrentContentComponent());
                 display.showLoudness (loudness != nullptr, loudness != nullptr ? loudness->selectedGroup() : ControlGroup::eq1);
                 if (onTabChanged != nullptr)
-                    onTabChanged (name == "Kick & Bass");
+                    onTabChanged (name == "Kick & Bass" || name == "Modulation");
             }
 
             std::function<void (bool)> onTabChanged;
@@ -771,8 +772,7 @@ namespace reverseghast
                     const auto selected = factory.getSelectedItemIndex();
                     if (selected >= 0)
                     {
-                        loadFactoryPatch (processor.parameterState(), selected);
-                        processor.kickBass().samples().load ({});
+                        loadFactoryPatch (processor, selected);
                     }
                     factory.setSelectedId (0, juce::dontSendNotification);
                 };
@@ -793,6 +793,7 @@ namespace reverseghast
                 tabs.addTab ("Distortion", juce::Colour (0xff303337), stages.release(), true);
                 tabs.addTab ("Loudness", juce::Colour (0xff303337), new LoudnessControls (processor.parameterState(), display), true);
                 tabs.addTab ("Kick & Bass", juce::Colour (0xff303337), new KickBassControls (processor), true);
+                tabs.addTab ("Modulation", juce::Colour (0xff303337), makeModulationEditor (processor), true);
                 tabs.onTabChanged = [this] (bool kickPage)
                 {
                     display.setVisible (! kickPage);

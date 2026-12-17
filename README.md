@@ -150,6 +150,41 @@ to hear a held bass note against a repeating kick.
 | Industrial Kick and Bass | Low and mid ducking under distorted bass |
 | Long Tail Reverse | Fixed ducking with longer hold and recovery |
 
+## Internal modulation
+
+Open **Modulation** and select a source in **Modulators**. The four LFOs
+offer free, note, kick and host retriggering with Hz and tempo rates. The
+four modulation envelopes offer ADSR, delay/attack/hold/decay, or a
+breakpoint curve. They run independently of the voice and kick envelopes.
+The two step sequencers have up to 32 values and probabilities each. The
+two random sources accept fixed seeds. The two followers listen to
+selectable bass or kick signals. Velocity, key position, mod wheel,
+channel pressure, poly pressure and pitch bend are available as sources.
+
+Double-click a curve to add a point, right-click an interior point to
+remove it, and drag to move it. Shift-drag changes the outgoing segment
+tension. Snap X and Snap Y work independently. Copy and Paste exchange
+curves between modulator slots. Select a step number to edit its value
+and probability.
+
+In **Matrix**, select a source, destination and depth, then click **Add
+route**. You can also drag **Drag source** onto the destination selector
+with a destination selected. Each of the 64 routes has independent
+depth, polarity, curve, optional multiplier, enable and bypass controls.
+Use the source selector and destination text filter to narrow the route
+list. The effective value and its signed modulation contributions appear
+beside the base value. The DAW can still automate the base value. Presets
+store both the base values and modulation settings.
+
+| Factory patch | Modulation |
+| --- | --- |
+| Pulsating Reverse | Tempo LFO moves pulse width, oscillator level and filter cutoff |
+| Industrial Movement | Saw modulation drives the mids while a ping-pong pattern moves stereo width |
+| Chaotic Grinder | Seeded random drift moves wavefold shape, cutoff and fine tuning |
+| Evolving Warehouse | Custom LFO and looping envelope move width, excitation and cutoff |
+| Rhythmic Distortion | Swung steps move drive and recovery, and the preview follower shapes ducking |
+| Neuro Reverse | Multi-stage envelope and pulse LFO move cutoff, pulse width and harmonics, with mod wheel controlling width |
+
 ## Build and test
 
 Use CMake 3.22 or newer and a shared [JUCE 8.0.14](https://github.com/juce-framework/JUCE/tree/8.0.14)
@@ -166,6 +201,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 .\build\Release\ReverseGhastTests.exe --phase04-benchmark
 .\build\Release\ReverseGhastTests.exe --phase05-benchmark
+.\build\Release\ReverseGhastTests.exe --phase06-benchmark
 ```
 
 On macOS, use Xcode and provide your local JUCE path.

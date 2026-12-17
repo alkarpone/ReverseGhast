@@ -6,7 +6,8 @@
 | `Source/PluginProcessor.*` | Owns the instrument buses, parameter state, voice and output telemetry. Renders each audio span up to the next MIDI event, then dispatches the event at its sample offset. |
 | `Source/SynthParameters.*` | Defines 521 stable APVTS parameters and reads cached atomics for the instrument and downstream engines. |
 | `Source/PluginEditor.*` and `Source/KickBassDisplay.*` | Provide the development controls, editable recovery curve, processing and phase meters, and waveform and spectrum displays. |
-| `Source/FactoryPatches.*` | Applies 23 complete parameter sets. Each starts from the same defaults and applies its own overrides. |
+| `Source/FactoryPatches.*` | Applies 29 complete parameter sets, including six with modulation. Each starts from the same defaults and applies its own overrides. |
+| `Source/Modulation.*` | Owns the destination registry, matrix, modulation state and telemetry. |
 | `Source/DSP/Kick*.{h,cpp}` | Owns detection, PPQ timing, kick preview, alignment, ducking and asynchronous dual-signal analysis. |
 | `Source/DSP/DistortionEngine.*` | Owns pre/post tone shaping, matched crossover paths, distortion stages, sub protection, oversampling and output transport. |
 | `Source/DSP/LoudnessEngine.*` | Owns Phase 04 processing order, sub alignment, sample transport and output telemetry. |
@@ -245,3 +246,63 @@ publishes an immutable slot and waits for a slot other than the audio
 reader's pinned slot before replacing data. File reads and disposal of
 replaced samples stay outside the callback. Missing sample references
 produce silence until the file can be loaded again.
+
+## Internal modulation
+
+Phase 06 adds 20 sources, 298 routable destinations and 64 fixed-capacity routes. `mod::Config`
+owns the editable settings and stable route IDs. The state root keeps
+its 521 existing host parameters and adds a versioned `Modulation`
+child, addressed by source and APVTS parameter IDs. Missing or unsupported
+versions load defaults and an empty matrix. Invalid routes are dropped
+and duplicate IDs are ignored. A route made unsafe by editing its
+follower is retained in state and suspended until it is safe again.
+Source parameters and curves are edited and compiled outside the audio
+callback. The exchange of three fixed slots pins an immutable snapshot
+for each host block. Writers are serialized outside the callback.
+
+| Registry class | Destinations and behavior |
+| --- | --- |
+| Audio (17) | A and B level, fine tune, phase, pulse width, unison detune and spread, sub level and phase, main/sub kick phase offsets and master output. Per-sample offsets add to the existing oscillator and gain ramps with a 0.25 ms slew on the modulation itself. |
+| Control (271) | Remaining applicable continuous synth, distortion, parametric/dynamic EQ, resonance, compressor, transient, exciter, imaging, clipper, limiter and kick settings. This includes crossover targets, filter cutoff and resonance, distortion drive/shape/bias/mix/gain, sub protection, multiband ducking, spectral amount and phase fine delay. Targets update every 64 samples. Existing per-module ramps, coefficient intervals and ordered crossovers interpolate or bound changes. |
+| Event (10) | Reverse envelope delay/rise/hold/fade/release, separate sub rise/release, pitch envelope delay/duration and voice glide. The voice samples these at note or rhythmic trigger boundaries and samples release timing on release. Fixed and adaptive kick shaper timing uses the latest control target at a kick trigger. Synced voice envelopes add timing modulation as an offset in milliseconds to their division. |
+| Automation only (44) | Octave, semitone, unison voice count and kick note are discrete. All other Kick Detection, Kick Preview and sample settings can change trigger generation or source playback. Kick recovery point coordinates and spectral/resonance analysis bounds define shared ordered shapes or worker bands. Limiter lookahead changes the detector's delay tap. |
+| Non-modulatable (179) | Discrete options and toggles control topology, routing, bypass, envelopes or timing modes. Kick phase capture HP/LP/window are analysis controls. Bus layout, allocation, oversampling and DSP hierarchy cannot be modulation destinations. |
+
+`mod::destinations()` classifies every host parameter in APVTS order
+and gives exclusions a reason. The registry also holds each destination's
+bounds and modulation span. A route multiplies a shaped source sample by a
+signed depth and an optional positive-only multiplier. Native polarity
+preserves the source range. Explicit polarity selects the unipolar or
+bipolar representation. Equal and opposite modulation in the same domain
+cancels before clamping. Frequency routes sum in octaves, then parameter-domain
+routes add Hz. Other destinations add in their original unit. A full-range
+route uses up to 3 octaves, 12 dB (6 dB for Master Output), 350 ms, or half
+the engineering-unit range, as applicable. Explicit frequency offsets use
+up to a quarter of the Hz range, capped at 2 kHz. Parameter timing,
+crossovers and protection stages retain their own DSP bounds.
+
+At each control boundary, downstream DSP consumes the latest evaluated
+source values. Per-sample evaluation applies sample-positioned MIDI and kick
+events, advances active sources, adds audio-rate offsets and renders the
+voice. Cold sources pause while unused. The selected preview source can
+run without a route. Existing distortion, loudness and kick processing
+keeps its order. Main oscillators and clean sub feed follower detectors one
+sample later. The distorted bass tap is at the distortion stem handoff.
+The processed bass tap follows imaging and precedes kick shaping and final
+clipping. Both buffered taps are read 128 samples later, independent of host
+block length. Sidechain reads the original input and preview reads its
+internal waveform before audible mixing. A disconnected bus or unavailable
+preview file yields zero contribution even for inverted followers.
+Internal follower destinations must lie downstream of the detector tap.
+Sources only target DSP parameters, and a route multiplier reads a source
+directly. The matrix never evaluates recursively.
+
+Kick retrigger follows the selected Kick & Bass trigger source. Host clock sources use PPQ for tempo sync and detect starts, locates and
+loop wraps. Host-retriggered Hz sources reset their local phase at those
+boundaries. Missing timing falls back to local playback and 120 BPM when
+tempo is absent. MIDI events follow the mono voice's selected note for key,
+velocity and per-note pressure. Controller messages retain separate
+channel values. Pitch bend is available to routes without altering the
+original oscillator pitch behavior. Visualization publishes source position
+and output plus a base/effective/range and signed contribution snapshot.
+The development editor polls that data without audio-thread GUI access.

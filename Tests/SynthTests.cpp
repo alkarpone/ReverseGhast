@@ -480,13 +480,14 @@ namespace
 
         const std::vector<Event> notes { { 0, juce::MidiMessage::noteOn (1, 45, 1.0f) } };
         const auto names = factoryPatchNames();
-        require (names.size() == 23, "Factory patches are missing");
+        require (names.size() == 29, "Factory patches are missing");
         Signal previous;
         std::array<double, 2> lowestPatchRms { 1.0, 1.0 }, highestPatchRms {};
         auto preLimiterPeak = 0.0f;
+        auto modulatedPreLimiterPeak = 0.0f;
         for (int i = 0; i < names.size(); ++i)
         {
-            loadFactoryPatch (processor.parameterState(), i);
+            loadFactoryPatch (processor, i);
             // The async spectral path has its own wall-clock integration test.
             const auto resonanceBypassed = ParameterReader (processor.parameterState()).read (Param::resBypass);
             juce::MemoryBlock patchState;
@@ -499,6 +500,8 @@ namespace
             require (peakLevel > 0.025f && peakLevel < 0.85f && original != previous,
                      "Factory patch was silent, too loud or duplicated");
             previous = original;
+            if (i >= names.size() - 6)
+                modulatedPreLimiterPeak = std::max (modulatedPreLimiterPeak, processor.loudnessLevels().limiterInputPeak);
             if (i >= 5 && i < 17)
             {
                 const auto group = i < 11 ? 0u : 1u;
@@ -533,6 +536,8 @@ namespace
         }
         std::cout << "Phase 04 peak into limiter: " << preLimiterPeak << " FS\n";
         require (preLimiterPeak < 0.85f, "Phase 04 patches leave too little headroom before the limiter.");
+        std::cout << "Phase 06 peak into limiter: " << modulatedPreLimiterPeak << " FS\n";
+        require (modulatedPreLimiterPeak < 0.85f, "Phase 06 patches leave too little headroom before the limiter.");
         juce::XmlElement legacy ("ReverseGhastState");
         juce::MemoryBlock state;
         juce::AudioProcessor::copyXmlToBinary (legacy, state);
@@ -642,6 +647,25 @@ namespace
             kickModules->setSelectedId (i, juce::sendNotificationSync);
             editor->paintEntireComponent (graphics, true);
         }
+        tabs->setCurrentTabIndex (tabs->getTabNames().indexOf ("Modulation"));
+        auto* modulation = tabs->getCurrentContentComponent();
+        require (modulation != nullptr, "Modulation editor is missing");
+        juce::ComboBox* section = nullptr;
+        juce::ComboBox* source = nullptr;
+        for (auto* child : modulation->getChildren())
+            if (auto* choices = dynamic_cast<juce::ComboBox*> (child))
+            {
+                if (choices->getNumItems() == 2) section = choices;
+                if (choices->getNumItems() == mod::sourceCount) source = choices;
+            }
+        require (source != nullptr && section != nullptr, "Modulation editor selectors are missing");
+        for (auto i = 1; i <= source->getNumItems(); ++i)
+        {
+            source->setSelectedId (i, juce::sendNotificationSync);
+            editor->paintEntireComponent (graphics, true);
+        }
+        section->setSelectedId (2, juce::sendNotificationSync);
+        editor->paintEntireComponent (graphics, true);
     }
 }
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "SynthParameters.h"
+#include "Modulation.h"
 #include "DSP/MeteringData.h"
 #include "DSP/LoudnessEngine.h"
 #include "DSP/MonoVoice.h"
@@ -46,6 +46,7 @@ namespace reverseghast
         double analysisRate() const noexcept { return currentSampleRate.load (std::memory_order_relaxed); }
         double tempo() const noexcept { return currentTempo.load (std::memory_order_relaxed); }
         dsp::KickBassEngine& kickBass() noexcept { return kick; }
+        mod::Engine& modulationEngine() noexcept { return modulation; }
 
     private:
         struct Vst3Extensions final : juce::VST3ClientExtensions
@@ -54,6 +55,14 @@ namespace reverseghast
         } vst3Extensions;
         juce::AudioProcessorValueTreeState parameters;
         ParameterReader parameterReader;
+        mod::Engine modulation;
+        static_assert (mod::Engine::tapDelay >= dsp::DistortionEngine::chunkSize);
+        mod::SourceBank::Taps detectorTaps {};
+        std::array<dsp::Stereo, mod::Engine::tapDelay> distortedTap {}, processedTap {};
+        dsp::StereoChunk processedScratch {};
+        unsigned tapCursor = 0;
+        int controlRemaining = 0;
+        bool hadDistortedTap = false, hadProcessedTap = false;
         dsp::MonoVoice voice;
         dsp::DistortionEngine distortion;
         dsp::LoudnessEngine loudness;

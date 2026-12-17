@@ -50,6 +50,7 @@ namespace reverseghast
         prepared = std::isfinite (sampleRate) && sampleRate >= 1000.0;
         if (prepared)
         {
+            modulation.prepare (sampleRate);
             voice.prepare (sampleRate);
             distortion.prepare (sampleRate);
             loudness.prepare (sampleRate, distortion.latency());
@@ -70,6 +71,12 @@ namespace reverseghast
             loudness.reset();
             kick.reset();
         }
+        modulation.reset();
+        detectorTaps = {};
+        distortedTap = processedTap = {};
+        tapCursor = 0;
+        controlRemaining = 0;
+        hadDistortedTap = hadProcessedTap = false;
         hostWasPlaying = false;
         pendingKickMidi = false;
         meter.reset();
@@ -106,25 +113,74 @@ namespace reverseghast
         const auto clock = readClock (getPlayHead());
         currentTempo.store (static_cast<float> (clock.bpm), std::memory_order_relaxed);
 
-        auto kickSettings = parameterReader.kickSettings();
-        const auto hostRhythm = kickSettings.rhythm.timing == dsp::BassTiming::grid && clock.valid;
-        if (kickSettings.rhythm.timing == dsp::BassTiming::grid && ! clock.valid)
-            kickSettings.rhythm.timing = dsp::BassTiming::midi;
-        auto voiceSettings = parameterReader.voiceSettings();
-        voiceSettings.oscillatorA.phase += kickSettings.phase.oscillator;
-        voiceSettings.oscillatorB.phase += kickSettings.phase.oscillator;
-        voiceSettings.sub.phase += kickSettings.phase.sub;
-        voice.configure (voiceSettings, clock.bpm);
+        using P = Param;
+        using mod::Tap;
+        using mod::Target;
+        using mod::Update;
+        using Input = dsp::DistortionEngine;
+        modulation.begin (clock);
+        const auto effective = parameterReader.withModulation (modulation);
+        const auto routed = [&] (std::initializer_list<P> list)
+        {
+            return std::any_of (list.begin(), list.end(), [this] (P p) { return modulation.targets (p); });
+        };
+        const auto mainTiming = routed ({ P::ampDelay, P::ampRise, P::ampHold, P::ampFade, P::ampRelease });
+        const auto subTiming = routed ({ P::subRise, P::subRelease });
+        const auto pitchTiming = routed ({ P::pitchDelay, P::pitchDuration });
+        const auto kickTiming = routed ({ P::kOffset, P::kAttack, P::kHold, P::kRecovery, P::kFade });
+        const auto adaptiveTiming = routed ({ P::kAdaptAttack, P::kAdaptHold, P::kAdaptMin, P::kAdaptMax });
+        const auto getKickSettings = [&]
+        {
+            auto s = effective.kickSettings();
+            if (s.rhythm.timing == dsp::BassTiming::grid && ! clock.valid)
+                s.rhythm.timing = dsp::BassTiming::midi;
+            s.shape.latchTiming = kickTiming;
+            s.adaptive.latchTiming = adaptiveTiming;
+            return s;
+        };
+        auto kickSettings = getKickSettings();
+        const auto hostRhythm = kickSettings.rhythm.timing == dsp::BassTiming::grid;
+        const auto configureVoice = [&]
+        {
+            auto s = effective.voiceSettings();
+            s.amplitude.latchTiming = mainTiming;
+            s.subAmplitude.latchTiming = effective.readBase (P::subFollow) >= 0.5f ? mainTiming : subTiming;
+            s.pitch.latchTiming = pitchTiming;
+            if (s.amplitude.sync)
+            {
+                s.amplitude.delay.syncedOffsetMs = modulation.delta (P::ampDelay);
+                s.amplitude.rise.syncedOffsetMs = modulation.delta (P::ampRise);
+                s.amplitude.hold.syncedOffsetMs = modulation.delta (P::ampHold);
+                s.amplitude.fade.syncedOffsetMs = modulation.delta (P::ampFade);
+                s.amplitude.release.syncedOffsetMs = modulation.delta (P::ampRelease);
+                if (effective.readBase (P::subFollow) >= 0.5f) s.subAmplitude = s.amplitude;
+            }
+            if (s.pitch.sync)
+            {
+                s.pitch.delay.syncedOffsetMs = modulation.delta (P::pitchDelay);
+                s.pitch.duration.syncedOffsetMs = modulation.delta (P::pitchDuration);
+            }
+            s.oscillatorA.phase += kickSettings.phase.oscillator;
+            s.oscillatorB.phase += kickSettings.phase.oscillator;
+            s.sub.phase += kickSettings.phase.sub;
+            voice.configure (s, clock.bpm);
+        };
+        configureVoice();
         if (hostWasPlaying && ! clock.playing)
             voice.pauseRhythm (true);
         voice.setRhythmic (kickSettings.rhythm.timing != dsp::BassTiming::midi);
-        const auto discontinuity = kick.begin (kickSettings, clock, output.getNumSamples(), sideLeft != nullptr);
+        const auto discontinuity = kick.begin (kickSettings, clock, output.getNumSamples(), sideLeft != nullptr, modulation.needsKickTrigger());
         if (hostRhythm && discontinuity)
             voice.pauseRhythm (! clock.playing);
         hostWasPlaying = hostRhythm && clock.playing;
+        const auto syncVoiceNote = [&]
+        {
+            modulation.selectNote (voice.selectedNote(), voice.selectedVelocity(), voice.selectedChannel());
+        };
+        syncVoiceNote();
 
-        const auto settings = parameterReader.distortionSettings();
-        loudness.configure (parameterReader.loudnessSettings());
+        auto settings = effective.distortionSettings();
+        loudness.configure (effective.loudnessSettings());
         auto* left = output.getWritePointer (0);
         auto* right = output.getNumChannels() > 1 ? output.getWritePointer (1) : nullptr;
         auto cursor = 0;
@@ -132,37 +188,120 @@ namespace reverseghast
         auto count = 0;
         auto peak = 0.0f;
         bool midiTrigger = pendingKickMidi;
-        const auto kickOutput = kick.needsOutput();
+        const auto audioMod = modulation.any (Update::audio);
+        const auto controlMod = modulation.any (Update::control);
+        const auto eventMod = modulation.any (Update::event);
+        const auto modSamples = modulation.needsSampleWork();
+        if (! controlMod) controlRemaining = 0;
+
+        const auto hasOscillator = modulation.needs (Tap::oscillator);
+        const auto hasSub = modulation.needs (Tap::sub);
+        const auto hasDistorted = modulation.needs (Tap::distorted);
+        const auto hasProcessed = modulation.needs (Tap::processed);
+        const auto external = modulation.needs (Tap::external) && sideLeft != nullptr;
+        const auto preview = modulation.needs (Tap::preview) && kick.previewAvailable();
+        if (hasDistorted && ! hadDistortedTap) distortedTap = {};
+        if (hasProcessed && ! hadProcessedTap) processedTap = {};
+        hadDistortedTap = hasDistorted;
+        hadProcessedTap = hasProcessed;
+        if (! hasOscillator) detectorTaps[static_cast<int> (Tap::oscillator)] = {};
+        if (! hasSub) detectorTaps[static_cast<int> (Tap::sub)] = {};
+        detectorTaps[static_cast<int> (Tap::preview)].available = preview;
         dsp::DistortionLevels levels;
+
         const auto flush = [&]
         {
             if (count == 0)
                 return;
             auto* rightChunk = right != nullptr ? right + start : nullptr;
             distortion.process (distortionInput, masterGain, count, nullptr, nullptr, settings, levels, &stems);
-            loudness.process (stems, timing, count, left + start, rightChunk, kickOutput ? &kick : nullptr, &kickInput);
+            loudness.process (stems, timing, count, left + start, rightChunk,
+                              kick.needsOutput() ? &kick : nullptr, &kickInput, hasProcessed ? &processedScratch : nullptr);
+            if (hasDistorted || hasProcessed)
+            {
+                for (int i = 0; i < count; ++i)
+                {
+                    const auto slot = (tapCursor - static_cast<unsigned> (count) + i) % mod::Engine::tapDelay;
+                    if (hasDistorted) distortedTap[slot] = { stems[i].main.left + stems[i].sub, stems[i].main.right + stems[i].sub };
+                    if (hasProcessed) processedTap[slot] = processedScratch[i];
+                }
+            }
             for (int i = start; i < start + count; ++i)
                 peak = std::max ({ peak, std::abs (left[i]), right != nullptr ? std::abs (right[i]) : 0.0f });
             start += count;
             count = 0;
         };
+        const auto currentVoiceMod = [&]
+        {
+            using dsp::OscillatorModulation;
+            const auto v = [&] (P p) { return modulation.delta (p); };
+            dsp::VoiceModulation m;
+            m.a = OscillatorModulation { 0.01f * v (P::oscALevel), 0.01f * v (P::oscAFine), (v (P::oscAPhase) + v (P::kPhase)) / 360.0f,
+                                         0.01f * v (P::oscAWidth), 0.01f * v (P::oscADetune), 0.01f * v (P::oscASpread) };
+            m.b = OscillatorModulation { 0.01f * v (P::oscBLevel), 0.01f * v (P::oscBFine), (v (P::oscBPhase) + v (P::kPhase)) / 360.0f,
+                                         0.01f * v (P::oscBWidth), 0.01f * v (P::oscBDetune), 0.01f * v (P::oscBSpread) };
+            m.sub.level = 0.01f * v (P::subLevel);
+            m.sub.phase = (v (P::subPhase) + v (P::kSubPhase)) / 360.0f;
+            if (v (P::voiceOutput) != 0)
+            {
+                const auto base = parameterReader.readBase (P::voiceOutput);
+                m.masterGainDelta = juce::Decibels::decibelsToGain (modulation.effective (P::voiceOutput, base), -60.0f)
+                                  - juce::Decibels::decibelsToGain (base, -60.0f);
+            }
+            return m;
+        };
         const auto renderTo = [&] (int end)
         {
-            using Input = dsp::DistortionEngine;
             for (; cursor < end; ++cursor)
             {
-                // JUCE can alias a sidechain channel to an output channel.
-                // Capture each sample in this chunk before flush writes outputs.
-                if (kickOutput)
+                if (controlMod && controlRemaining == 0)
                 {
-                    const dsp::Stereo key = sideLeft != nullptr ? dsp::Stereo { sideLeft[cursor], sideRight[cursor] }
-                                                                : dsp::Stereo {};
-                    if (kick.next (kickInput[count], cursor, key, midiTrigger))
-                        voice.triggerRhythm();
+                    flush();
+                    modulation.evaluate (Update::control, parameterReader);
+                    if (modulation.changes (Target::voice)) configureVoice();
+                    if (modulation.changes (Target::distortion)) settings = effective.distortionSettings();
+                    if (modulation.changes (Target::loudness) || modulation.changes (Target::output))
+                        loudness.configure (effective.loudnessSettings());
+                    if (modulation.changes (Target::kick))
+                    {
+                        kickSettings = getKickSettings();
+                        kick.updateControls (kickSettings, clock.bpm);
+                    }
+                    controlRemaining = mod::Engine::controlInterval;
+                }
+                // Read the sidechain before flush can write to aliased outputs.
+                const dsp::Stereo key = sideLeft != nullptr ? dsp::Stereo { sideLeft[cursor], sideRight[cursor] }
+                                                            : dsp::Stereo {};
+                bool rhythmTrigger = false;
+                if (kick.needsOutput())
+                {
+                    rhythmTrigger = kick.next (kickInput[count], cursor, key, midiTrigger);
+                    if (kickInput[count].trigger) modulation.kickEvent();
+                }
+                if (modSamples || audioMod)
+                {
+                    modulation.clockAt (cursor);
+                    const auto slot = tapCursor % mod::Engine::tapDelay;
+                    detectorTaps[static_cast<int> (Tap::distorted)] = { distortedTap[slot], hasDistorted };
+                    detectorTaps[static_cast<int> (Tap::processed)] = { processedTap[slot], hasProcessed };
+                    detectorTaps[static_cast<int> (Tap::external)] = { key, external };
+                    detectorTaps[static_cast<int> (Tap::preview)].stereo = preview ? kickInput[count].rawPreview : dsp::Stereo {};
+                    modulation.step (parameterReader, detectorTaps);
+                }
+                if (rhythmTrigger)
+                {
+                    if (eventMod)
+                    {
+                        modulation.evaluate (Update::event, parameterReader);
+                        configureVoice();
+                    }
+                    voice.triggerRhythm();
                 }
                 midiTrigger = false;
-                const auto frame = voice.next();
-                if (kickOutput && (kickSettings.spectrum.monitor || ! kickSettings.spectrum.bypass))
+                const auto frame = audioMod ? voice.next (currentVoiceMod()) : voice.next();
+                if (hasOscillator) detectorTaps[static_cast<int> (Tap::oscillator)] = { frame.oscillatorTap, true };
+                if (hasSub) detectorTaps[static_cast<int> (Tap::sub)] = { { frame.sub, frame.sub }, true };
+                if (kick.needsOutput() && (kickSettings.spectrum.monitor || ! kickSettings.spectrum.bypass))
                 {
                     kickInput[count].envelope = frame.envelope;
                     kickInput[count].fundamental = voice.midiFundamental();
@@ -176,6 +315,8 @@ namespace reverseghast
                 distortionInput[Input::subEnvelope][count] = frame.subEnvelope;
                 masterGain[count] = frame.outputGain;
                 timing[count] = { frame.motion, frame.fundamental };
+                ++tapCursor;
+                if (controlMod) --controlRemaining;
                 if (++count == Input::chunkSize)
                     flush();
             }
@@ -183,14 +324,26 @@ namespace reverseghast
         for (const auto event : midi)
         {
             renderTo (juce::jlimit (cursor, output.getNumSamples(), event.samplePosition));
+            const auto status = event.numBytes == 3 ? event.data[0] & 0xf0 : 0;
+            const auto noteOn = status == 0x90 && event.data[1] < 128 && event.data[2] > 0 && event.data[2] < 128;
             const auto note = kickSettings.rhythm.note;
-            if (event.numBytes == 3 && (event.data[0] & 0xf0) == 0x90 && event.data[1] < 128
-                && event.data[2] > 0 && event.data[2] < 128 && (note < 0 || note == event.data[1]))
+            if (noteOn && (note < 0 || note == event.data[1]))
                 midiTrigger = true;
+            modulation.midiEvent (event.data, event.numBytes);
+            const auto noteBoundary = noteOn || status == 0x80 || status == 0x90
+                                   || (status == 0xb0 && (event.data[1] == 120 || event.data[1] == 123));
+            if (eventMod && noteBoundary)
+            {
+                if (noteOn) modulation.primeMidiNote (event.data);
+                modulation.evaluate (Update::event, parameterReader);
+                configureVoice();
+            }
             voice.handleMidi (event.data, event.numBytes);
+            syncVoiceNote();
         }
         renderTo (output.getNumSamples());
         flush();
+        modulation.end();
         pendingKickMidi = midiTrigger;
         kick.finish();
         midi.clear();
@@ -235,6 +388,7 @@ namespace reverseghast
     {
         auto state = parameters.copyState();
         const auto path = kick.samples().path();
+        state.appendChild (modulation.configuration().save(), nullptr);
         if (path.isNotEmpty()) state.setProperty (samplePathProperty, path, nullptr);
         else state.removeProperty (samplePathProperty, nullptr);
         if (const auto xml = state.createXml())
@@ -248,6 +402,9 @@ namespace reverseghast
             {
                 auto state = juce::ValueTree::fromXml (*xml);
                 kick.samples().load (state.getProperty (samplePathProperty).toString());
+                const auto modState = state.getChildWithName (mod::Config::stateType);
+                modulation.replace (mod::Config::load (modState), true);
+                if (modState.isValid()) state.removeChild (modState, nullptr);
                 parameters.replaceState (completeParameterState (state));
             }
     }

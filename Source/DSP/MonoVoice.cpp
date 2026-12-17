@@ -255,7 +255,7 @@ namespace reverseghast::dsp
         needsBridge = rhythmStarted = true;
     }
 
-    VoiceFrame MonoVoice::next() noexcept
+    VoiceFrame MonoVoice::next (const VoiceModulation& mod) noexcept
     {
         const auto note = notePitch.getNextValue();
         const auto pitch = pitchEnvelope.next() * pitchAmount.getNextValue();
@@ -263,11 +263,12 @@ namespace reverseghast::dsp
         const auto subEnvelope = subAmplitude.next();
         const auto velocityGain = 1.0f - velocitySensitivity.getNextValue() * (1.0f - velocity.getNextValue());
         const auto pitchA = note + pitch * depthA.getNextValue();
-        const auto a = oscA.next (pitchA);
-        const auto b = oscB.next (note + pitch * depthB.getNextValue());
-        auto main = filter.next ({ a.left + b.left, a.right + b.right }, note, mainEnvelope);
+        const auto a = oscA.next (pitchA, mod.a);
+        const auto b = oscB.next (note + pitch * depthB.getNextValue(), mod.b);
+        const Stereo oscillatorTap { a.left + b.left, a.right + b.right };
+        auto main = filter.next (oscillatorTap, note, mainEnvelope);
         const Stereo preEnvelope { finiteSample (main.left * velocityGain), finiteSample (main.right * velocityGain) };
-        auto low = sub.next (note + pitch * depthSub.getNextValue()).left;
+        auto low = sub.next (note + pitch * depthSub.getNextValue(), mod.sub).left;
         main.left = finiteSample (main.left * mainEnvelope * velocityGain);
         main.right = finiteSample (main.right * mainEnvelope * velocityGain);
         low = finiteSample (low * subEnvelope * velocityGain);
@@ -283,8 +284,8 @@ namespace reverseghast::dsp
         const auto blend = shapeCurve (Curve::smooth, transition.getCurrentValue());
         transition.getNextValue();
         lastFrame = { { main.left + correction.main.left * blend, main.right + correction.main.right * blend },
-                      low + correction.sub * blend, master.getNextValue(), preEnvelope, mainEnvelope, subEnvelope, amplitude.motion(),
-                      amplitude.isIdle() ? 0.0f : 440.0f * std::exp2 ((pitchA + settings.oscillatorA.tuning - 69.0f) / 12.0f) };
+                      low + correction.sub * blend, std::max (0.0f, master.getNextValue() + mod.masterGainDelta), preEnvelope, mainEnvelope, subEnvelope, amplitude.motion(),
+                      amplitude.isIdle() ? 0.0f : 440.0f * std::exp2 ((pitchA + (settings.oscillatorA.tuning + mod.a.tuning) - 69.0f) / 12.0f), oscillatorTap };
         return lastFrame;
     }
 }

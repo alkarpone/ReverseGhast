@@ -20,17 +20,19 @@ namespace reverseghast::dsp
     public:
         struct Frame
         {
-            Stereo external, preview, audible, monitorKick;
+            Stereo external, preview, audible, monitorKick, rawPreview;
             float mainReduction = 0, subReduction = 0, envelope = 0, fundamental = 0;
             bool trigger = false, analysisTrigger = false;
         };
         using Chunk = std::array<Frame, DistortionEngine::chunkSize>;
         void prepare (double, int alignmentLatency);
         void reset() noexcept;
-        bool begin (const KickSettings&, const KickClock&, int count, bool hasSidechain) noexcept;
+        bool begin (const KickSettings&, const KickClock&, int count, bool hasSidechain, bool modulationTrigger = false) noexcept;
+        void updateControls (const KickSettings&, double bpm) noexcept;
         bool next (Frame&, int offset, Stereo external, bool midiTrigger) noexcept;
         void process (StereoChunk&, const DistortionEngine::Samples& sub, const Chunk&, int count) noexcept;
         void finish() noexcept;
+        bool previewAvailable() const noexcept { return previewAvailableForBlock; }
         bool needsInput() const noexcept { return activeInput; }
         bool needsOutput() const noexcept { return activeOutput; }
         void audition() noexcept { playRequest.store (true, std::memory_order_relaxed); }
@@ -85,6 +87,7 @@ namespace reverseghast::dsp
         float peakDecay = 0, rmsSlew = 0;
         bool fresh = true, activeInput = false, activeOutput = false, listen = false;
         bool gridNeeded = false, manual = false, sideConnected = false, adaptiveUsesPreview = false;
+        bool forceTrigger = false, previewAvailableForBlock = false;
         int drain = 0, inputLatency = 0, blockSize = 0;
         std::atomic<bool> playRequest { false };
         std::array<std::atomic<float>, 9> levelValues {};

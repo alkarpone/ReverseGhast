@@ -15,6 +15,7 @@ namespace reverseghast::dsp
         float envelope = 0.0f;
         float subEnvelope = 0.0f;
         float motion = 0.0f, fundamental = 0.0f;
+        Stereo oscillatorTap;
     };
 
     class MonoVoice
@@ -28,7 +29,10 @@ namespace reverseghast::dsp
         void pauseRhythm (bool clearNotes) noexcept;
         void triggerRhythm() noexcept;
         float midiFundamental() const noexcept { return activeNote >= 0 ? midiHz : 0.0f; }
-        VoiceFrame next() noexcept;
+        int selectedNote() const noexcept { return activeNote; }
+        int selectedChannel() const noexcept { return voiceChannel; }
+        float selectedVelocity() const noexcept { return activeNote >= 0 ? held[static_cast<size_t> (activeNote)].velocity : 0.0f; }
+        VoiceFrame next (const VoiceModulation& = {}) noexcept;
         float envelopeValue() const noexcept { return amplitude.current(); }
 
     private:

@@ -62,7 +62,7 @@ namespace reverseghast::dsp
         KickSettings::Shape settings;
         BreakpointCurve curve;
         DuckCurve type = DuckCurve::linear;
-        std::array<double, 6> lengths {};
+        std::array<double, 6> lengths {}, pendingLengths {};
         double progress = 0;
         float current = 0, attackStart = 0, recoverEnd = 0, clickSlew = 0;
         Ramp depth;
@@ -79,6 +79,7 @@ namespace reverseghast::dsp
     private:
         double rate = 48000;
         int age = 0, attack = 1, hold = 0, minimum = 0, maximum = 0, releaseAge = 0;
+        int nextAttack = 1, nextHold = 0, nextMinimum = 0, nextMaximum = 0;
         float threshold = 0, speed = 0, value = 0;
         bool active = false, releasing = false, fresh = true;
         Ramp depth;

@@ -38,7 +38,7 @@ namespace reverseghast::dsp
         int preClipperLatency() const noexcept { return exciter.latency(); }
         void configure (const LoudnessSettings&) noexcept;
         void process (const DistortionEngine::StemBlock&, const TimingChunk&, int count, float* left, float* right,
-                      KickBassEngine* = nullptr, const KickBassEngine::Chunk* = nullptr) noexcept;
+                      KickBassEngine* = nullptr, const KickBassEngine::Chunk* = nullptr, StereoChunk* processedBass = nullptr) noexcept;
         LoudnessLevels levels() const noexcept;
 
     private:

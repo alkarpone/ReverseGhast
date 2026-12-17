@@ -1,3 +1,58 @@
+# Phase 06 checkpoint
+
+## Milestones
+
+- **Exploration.** Read the repository instructions, README, architecture,
+  migration and existing checkpoint. The ReverseGhast Graphify query
+  matched checkout b608a3b743d7038afa8cfc28e3b2180d077ab97d and reported
+  1,346 context tokens and 2,343 served tokens. Verified the parameter reader,
+  MIDI rendering, kick clock, existing ramps and scratch buffers in source.
+- **Core DSP and state.** Added the source bank, curve compiler, route
+  exchange, destination registry and visualization in Source/Modulation.*
+  and Source/DSP/Modulation*.*. Integrated PluginProcessor, SynthParameters,
+  MonoVoice, Oscillator, SynthEnvelopes, KickBassEngine, KickTiming and
+  LoudnessEngine. Reused MotionTiming, the kick playhead and triggers,
+  coefficient design and history, and the existing per-module ramps.
+  The original DSP suite passed after integration.
+- **Editor, factory and verification.** Added ModulationDisplay, six factory
+  presets and dedicated source and processor tests. Updated CMake, README,
+  architecture and migration. The registry classifies 17 audio-rate,
+  271 control-rate and 10 event-latched destinations. The other 223
+  parameters have exclusion reasons.
+
+## Verification
+
+- Built Windows x64 Release VST3, Standalone and ReverseGhastTests using
+  Visual Studio 2026 and JUCE 8.0.14 at A:/JUCE. CTest passed at 44.1, 48
+  and 96 kHz. The new fixtures cover 1 to 8,192 samples per processor block,
+  64 concurrent routes, route replacements from a separate writer,
+  logarithmic cancellation, MIDI and kick offsets, curve replacement,
+  envelope loops, seeded sources, state and older presets. The six new
+  patches rendered identically after restoration across different block
+  partitions, peaking at 0.363 FS before the limiter on the held MIDI 45
+  fixture. CTest also rendered all 20 development modulator panels and
+  the matrix.
+- The VST3 SDK smoke host verified sample-aligned MIDI, sidechain isolation
+  with disabled, mono and stereo inputs, and unchanged reported latency
+  (616, 655 and 1,135 samples at 44.1, 48 and 96 kHz). Pluginval passed
+  strictness 10, including state, editor lifecycle, automation and fuzzing.
+  Logs are in build/validation-tools/phase06/.
+- On the AMD Ryzen 9 7950X, Windows Release, 48 kHz stereo with 128-sample
+  blocks, the 15,000-block callback benchmark measured 27.19 microseconds
+  per block (1.02% of real time) with an empty matrix and 80.90 microseconds
+  (3.03%) with 64 routes. This is callback wall time using the default plugin
+  processing chain, excluding separate worker-thread CPU.
+
+## Remaining checks and publication
+
+- Standalone audio-device playback, DAW sidechain routing, and the macOS
+  VST3, AU and Standalone builds still need native-host verification.
+- Graphify exposes no refresh for local commits. Its repository help confirms
+  that an authorized push triggers indexing. The promoted SHA remains
+  b608a3b743d7038afa8cfc28e3b2180d077ab97d. After authorization, push the
+  Phase 06 commit and compare its SHA with the promoted index.
+
+
 # Phase 05 checkpoint
 
 ## Milestones

@@ -233,11 +233,20 @@ namespace reverseghast
     juce::AudioProcessorValueTreeState::ParameterLayout makeParameterLayout();
     juce::ValueTree completeParameterState (juce::ValueTree);
 
+    namespace mod { class Engine; }
+
     class ParameterReader
     {
     public:
         explicit ParameterReader (juce::AudioProcessorValueTreeState&);
         float read (Param) const noexcept;
+        float readBase (Param) const noexcept;
+        ParameterReader withModulation (const mod::Engine& engine) const noexcept
+        {
+            auto reader = *this;
+            reader.modulation = &engine;
+            return reader;
+        }
         dsp::VoiceSettings voiceSettings() const noexcept;
         dsp::DistortionSettings distortionSettings() const noexcept;
         dsp::LoudnessSettings loudnessSettings() const noexcept;
@@ -247,5 +256,6 @@ namespace reverseghast
 
     private:
         std::array<const std::atomic<float>*, parameterCount> raw {};
+        const mod::Engine* modulation = nullptr;
     };
 }

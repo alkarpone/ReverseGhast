@@ -135,14 +135,14 @@ namespace reverseghast::dsp
         return 0.0f;
     }
 
-    Stereo Oscillator::next (float midiPitch) noexcept
+    Stereo Oscillator::next (float midiPitch, const OscillatorModulation& mod) noexcept
     {
-        const auto gain = level.getNextValue();
-        const auto offset = phaseOffset.getNextValue();
-        const auto pulseWidth = width.getNextValue();
-        const auto detuning = detune.getNextValue();
-        const auto stereo = spread.getNextValue();
-        const auto frequencyPerSample = (440.0 / rate) * std::exp2 ((midiPitch + tuning.getNextValue() - 69.0f) / 12.0f);
+        const auto gain = std::clamp (level.getNextValue() + mod.level, 0.0f, 1.0f);
+        const auto offset = phaseOffset.getNextValue() + mod.phase;
+        const auto pulseWidth = mod.width == 0 ? width.getNextValue() : std::clamp (width.getNextValue() + mod.width, 0.05f, 0.95f);
+        const auto detuning = std::clamp (detune.getNextValue() + mod.detune, 0.0f, 0.6f);
+        const auto stereo = std::clamp (spread.getNextValue() + mod.spread, 0.0f, 1.0f);
+        const auto frequencyPerSample = (440.0 / rate) * std::exp2 ((midiPitch + (tuning.getNextValue() + mod.tuning) - 69.0f) / 12.0f);
 
         std::array<float, static_cast<size_t> (Wave::count)> weights;
         for (size_t i = 0; i < weights.size(); ++i)

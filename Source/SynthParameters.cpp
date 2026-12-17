@@ -1,4 +1,5 @@
 #include "SynthParameters.h"
+#include "Modulation.h"
 
 namespace reverseghast
 {
@@ -378,7 +379,14 @@ namespace reverseghast
         }
     }
 
-    float ParameterReader::read (Param parameter) const noexcept
+    float ParameterReader::read (Param p) const noexcept
+    {
+        const auto base = readBase (p);
+        return modulation != nullptr && mod::destination (p).update != mod::Update::audio
+             ? modulation->effective (p, base) : base;
+    }
+
+    float ParameterReader::readBase (Param parameter) const noexcept
     {
         const auto index = static_cast<size_t> (parameter);
         const auto value = raw[index]->load (std::memory_order_relaxed);

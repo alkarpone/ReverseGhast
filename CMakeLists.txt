@@ -34,6 +34,8 @@ juce_add_plugin(ReverseGhast
 target_sources(ReverseGhast PRIVATE
     Source/FactoryPatches.cpp
     Source/KickBassDisplay.cpp
+    Source/Modulation.cpp
+    Source/ModulationDisplay.cpp
     Source/KickParameters.cpp
     Source/LoudnessParameters.cpp
     Source/PluginEditor.cpp
@@ -55,6 +57,8 @@ target_sources(ReverseGhast PRIVATE
     Source/DSP/LoudnessOutput.cpp
     Source/DSP/ParametricEq.cpp
     Source/DSP/ResonanceSuppressor.cpp
+    Source/DSP/ModulationCurve.cpp
+    Source/DSP/ModulationSources.cpp
     Source/DSP/MotionLFO.cpp
     Source/DSP/MonoVoice.cpp
     Source/DSP/NotchBankProcessor.cpp
@@ -84,7 +88,7 @@ target_link_libraries(ReverseGhast
 include(CTest)
 if(BUILD_TESTING)
     add_executable(ReverseGhastTests Tests/DspTests.cpp Tests/SynthTests.cpp Tests/DistortionTests.cpp Tests/LoudnessTests.cpp
-        Tests/KickBassTests.cpp)
+        Tests/KickBassTests.cpp Tests/ModulationSourceTests.cpp Tests/ModulationTests.cpp)
     target_include_directories(ReverseGhastTests PRIVATE
         Source "$<TARGET_PROPERTY:ReverseGhast,INCLUDE_DIRECTORIES>")
     target_compile_definitions(ReverseGhastTests PRIVATE

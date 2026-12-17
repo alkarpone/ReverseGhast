@@ -19,6 +19,17 @@ namespace reverseghast::dsp
         float right = 0.0f;
     };
 
+    struct OscillatorModulation
+    {
+        float level = 0, tuning = 0, phase = 0, width = 0, detune = 0, spread = 0;
+    };
+
+    struct VoiceModulation
+    {
+        OscillatorModulation a, b, sub;
+        float masterGainDelta = 0;
+    };
+
     struct OscillatorSettings
     {
         Wave wave = Wave::sine;
@@ -38,14 +49,16 @@ namespace reverseghast::dsp
         float milliseconds = 0.0f;
         // Zero is Off. Other values follow MotionDivision in order.
         int division = 0;
+        float syncedOffsetMs = 0.0f;
 
         double seconds (bool sync, double bpm) const noexcept
         {
             if (! sync)
                 return milliseconds * 0.001;
 
-            return division == 0 ? 0.0 : getDivisionInBeats (static_cast<MotionDivision> (division - 1))
-                                            * 60.0 / validTempo (bpm);
+            const auto nominal = division == 0 ? 0.0 : getDivisionInBeats (static_cast<MotionDivision> (division - 1))
+                                                        * 60.0 / validTempo (bpm);
+            return std::max (0.0, nominal + syncedOffsetMs * 0.001);
         }
 
         static double validTempo (double bpm) noexcept
@@ -61,7 +74,7 @@ namespace reverseghast::dsp
         float sustain = 0.10f;
         Curve curve = Curve::exponential;
         bool sync = false;
-        bool restartOnOverlap = true;
+        bool restartOnOverlap = true, latchTiming = false;
     };
 
     struct PitchSettings
@@ -71,6 +84,7 @@ namespace reverseghast::dsp
         bool sync = false;
         float amount = 0.0f;
         float depthA = 1.0f, depthB = 1.0f, depthSub = 0.0f;
+        bool latchTiming = false;
     };
 
     struct FilterSettings

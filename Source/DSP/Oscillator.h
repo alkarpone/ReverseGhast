@@ -17,7 +17,7 @@ namespace reverseghast::dsp
         void reset() noexcept;
         void configure (const OscillatorSettings&) noexcept;
         void retrigger (bool overlapping) noexcept;
-        Stereo next (float midiPitch) noexcept;
+        Stereo next (float midiPitch, const OscillatorModulation& = {}) noexcept;
 
     private:
         using Ramp = juce::SmoothedValue<float>;
