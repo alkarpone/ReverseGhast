@@ -10,6 +10,7 @@
 #include <stdexcept>
 
 void testSynthesis();
+void testDistortion();
 
 namespace
 {
@@ -34,12 +35,14 @@ namespace
         require (processor.setBusesLayout (monoLayout), "Mono output was rejected");
 
         processor.prepareToPlay (48000.0, 64);
-        juce::AudioBuffer<float> audio (1, 64);
+        const auto latency = processor.getLatencySamples();
+        juce::AudioBuffer<float> audio (1, latency + 64);
         juce::MidiBuffer midi;
         midi.addEvent (juce::MidiMessage::noteOn (1, 36, 1.0f), 0);
         audio.setSample (0, 0, 1.0f);
         processor.processBlock (audio, midi);
-        require (audio.getSample (0, 0) == 0.0f && audio.getMagnitude (0, 64) > 0.0f && midi.isEmpty(),
+        require (latency > 0 && audio.getMagnitude (0, latency) == 0.0f
+                 && audio.getMagnitude (latency, 64) > 0.0f && midi.isEmpty(),
                  "Instrument should clear input, render the MIDI note and consume MIDI");
 
         juce::MemoryBlock state;
@@ -270,7 +273,8 @@ int main()
         testAnalysis();
         testInstrument();
         testSynthesis();
-        std::cout << "DSP, analysis and synthesis checks passed.\n";
+        testDistortion();
+        std::cout << "DSP, analysis, synthesis and distortion checks passed.\n";
         return 0;
     }
     catch (const std::exception& error)

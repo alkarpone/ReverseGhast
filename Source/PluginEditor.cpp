@@ -1,6 +1,8 @@
 #include "PluginEditor.h"
 #include "FactoryPatches.h"
 #include "PluginProcessor.h"
+#include "DSP/SpectrumAnalysis.h"
+#include "DSP/ThreeBandCrossover.h"
 
 namespace reverseghast
 {
@@ -11,7 +13,7 @@ namespace reverseghast
         class ParameterRow final : public juce::Component
         {
         public:
-            ParameterRow (State& state, Param parameter)
+            ParameterRow (State& state, Param parameter) : id (parameter)
             {
                 const auto& spec = specFor (parameter);
                 label.setText (spec.label, juce::dontSendNotification);
@@ -45,6 +47,8 @@ namespace reverseghast
                 }
             }
 
+            Param parameter() const noexcept { return id; }
+
             void resized() override
             {
                 auto bounds = getLocalBounds().reduced (3);
@@ -53,6 +57,7 @@ namespace reverseghast
             }
 
         private:
+            Param id;
             juce::Label label;
             juce::Slider slider;
             juce::ToggleButton toggle;
@@ -63,10 +68,10 @@ namespace reverseghast
             std::unique_ptr<State::ComboBoxAttachment> choiceAttachment;
         };
 
-        class ControlPage final : public juce::Component
+        class ControlPage final : public juce::Component, private juce::Timer
         {
         public:
-            ControlPage (State& state, ControlGroup group)
+            ControlPage (State& state, ControlGroup group) : reader (state), selectedGroup (group)
             {
                 for (size_t i = 0; i < parameterCount; ++i)
                 {
@@ -74,20 +79,91 @@ namespace reverseghast
                     if (specFor (parameter).group == group && parameter != Param::voiceOutput)
                         addAndMakeVisible (*rows.add (new ParameterRow (state, parameter)));
                 }
+                if (group >= ControlGroup::distLow && group <= ControlGroup::distGlobal)
+                    startTimerHz (12);
             }
 
             void resized() override
             {
                 auto bounds = getLocalBounds().reduced (12);
+                if (selectedGroup >= ControlGroup::distLow && selectedGroup <= ControlGroup::distHigh)
+                {
+                    for (int column = 0, index = 0; column < 3; ++column)
+                    {
+                        auto strip = bounds.removeFromLeft (bounds.getWidth() / (3 - column)).reduced (4, 0);
+                        const auto limit = index + (column == 0 ? 5 : 7);
+                        while (index < limit)
+                            rows[index++]->setBounds (strip.removeFromTop (30));
+                    }
+                    return;
+                }
                 auto left = bounds.removeFromLeft (bounds.getWidth() / 2).reduced (5, 0);
                 auto right = bounds.reduced (5, 0);
                 const auto leftCount = (rows.size() + 1) / 2;
                 for (int i = 0; i < rows.size(); ++i)
-                    rows[i]->setBounds ((i < leftCount ? left : right).removeFromTop (34));
+                    rows[i]->setBounds ((i < leftCount ? left : right).removeFromTop (30));
+            }
+
+            int minimumHeight() const noexcept
+            {
+                if (selectedGroup >= ControlGroup::distLow && selectedGroup <= ControlGroup::distHigh)
+                    return 234;
+                return 24 + 30 * ((rows.size() + 1) / 2);
             }
 
         private:
+            void timerCallback() override
+            {
+                if (! isShowing())
+                    return;
+                for (auto* row : rows)
+                {
+                    using P = Param;
+                    const auto id = row->parameter();
+                    switch (id)
+                    {
+                        case P::distLowABias: case P::distLowBBias: case P::distMidABias: case P::distMidBBias:
+                        case P::distHighABias: case P::distHighBBias: case P::distGlobalBias:
+                        {
+                            const auto algorithmParam = static_cast<P> (static_cast<int> (id) - 3);
+                            const auto algorithm = static_cast<dsp::Algorithm> (juce::roundToInt (reader.read (algorithmParam)));
+                            row->setVisible (dsp::hasBias (algorithm));
+                            break;
+                        }
+                        case P::distOverlap:
+                            row->setEnabled (juce::roundToInt (reader.read (P::distSubMode)) == 1);
+                            break;
+                        default: break;
+                    }
+                }
+            }
+
             juce::OwnedArray<ParameterRow> rows;
+            ParameterReader reader;
+            ControlGroup selectedGroup;
+        };
+
+        class ScrollControls final : public juce::Component
+        {
+        public:
+            ScrollControls (State& state, ControlGroup group) : page (state, group)
+            {
+                viewport.setViewedComponent (&page, false);
+                viewport.setScrollBarsShown (true, false);
+                addAndMakeVisible (viewport);
+            }
+
+            void resized() override
+            {
+                viewport.setBounds (getLocalBounds());
+                const auto height = std::max (getHeight(), page.minimumHeight());
+                const auto width = getWidth() - (height > getHeight() ? viewport.getScrollBarThickness() : 0);
+                page.setSize (std::max (0, width), height);
+            }
+
+        private:
+            ControlPage page;
+            juce::Viewport viewport;
         };
 
         class SynthDisplay final : public juce::Component, private juce::Timer
@@ -96,11 +172,36 @@ namespace reverseghast
             explicit SynthDisplay (PluginProcessor& owner)
                 : processor (owner), reader (owner.parameterState())
             {
+                transferStage.addItemList ({ "Low A", "Low B", "Mid A", "Mid B", "High A", "High B", "Global" }, 1);
+                transferStage.setSelectedId (1, juce::dontSendNotification);
+                transferStage.setTitle ("Transfer curve source");
+                addChildComponent (transferStage);
                 startTimerHz (30);
+            }
+
+            void showDistortion (bool show)
+            {
+                distortionPage = show;
+                transferStage.setVisible (show);
+                repaint();
+            }
+
+            void resized() override
+            {
+                auto bounds = getLocalBounds().reduced (6);
+                bounds.removeFromRight (170);
+                const auto width = bounds.getWidth() / 3;
+                bounds.removeFromLeft (width);
+                transferStage.setBounds (bounds.removeFromLeft (width).reduced (6, 0).removeFromTop (23));
             }
 
             void paint (juce::Graphics& g) override
             {
+                if (distortionPage)
+                {
+                    paintDistortion (g);
+                    return;
+                }
                 auto bounds = getLocalBounds().reduced (6);
                 auto level = bounds.removeFromRight (80).reduced (6, 0);
                 auto envelope = bounds.removeFromLeft (bounds.getWidth() / 2).reduced (6, 0);
@@ -111,6 +212,96 @@ namespace reverseghast
             }
 
         private:
+            void paintDistortion (juce::Graphics& g) const
+            {
+                auto bounds = getLocalBounds().reduced (6);
+                auto meterArea = bounds.removeFromRight (170);
+                const auto width = bounds.getWidth() / 3;
+                const auto rate = processor.analysisRate();
+                const auto settings = reader.distortionSettings();
+                const auto hz = dsp::ThreeBandCrossover::orderedFrequencies (rate, settings.lowHz, settings.highHz);
+                auto bands = panel (g, bounds.removeFromLeft (width).reduced (6, 0),
+                    juce::String (hz[0], 0) + " / " + juce::String (hz[1], 0) + " Hz");
+                auto transfer = panel (g, bounds.removeFromLeft (width).reduced (6, 0), {});
+                auto fft = panel (g, bounds.reduced (6, 0), "Output spectrum");
+                constexpr auto pi = juce::MathConstants<float>::pi;
+                const auto maxHz = std::min (18000.0f, static_cast<float> (rate * 0.45));
+                const auto frequency = [maxHz] (float x) { return 20.0f * std::pow (maxHz / 20.0f, x); };
+                const auto draw = [&g] (juce::Rectangle<float> plot, juce::Colour colour, const auto& sample)
+                {
+                    juce::Path path;
+                    for (int i = 0; i <= 160; ++i)
+                    {
+                        const auto x = static_cast<float> (i) / 160.0f;
+                        const auto y = juce::jlimit (0.0f, 1.0f, sample (x));
+                        const juce::Point<float> point { plot.getX() + x * plot.getWidth(),
+                                                        plot.getBottom() - y * plot.getHeight() };
+                        if (i == 0)
+                            path.startNewSubPath (point);
+                        else
+                            path.lineTo (point);
+                    }
+                    g.setColour (colour);
+                    g.strokePath (path, juce::PathStrokeType (1.3f));
+                };
+                const std::array<juce::Colour, 3> colours { juce::Colours::aquamarine, juce::Colours::skyblue,
+                                                            juce::Colours::salmon };
+                for (size_t band = 0; band < colours.size(); ++band)
+                    draw (bands, colours[band], [&] (float x)
+                    {
+                        const auto low = [&] (float cutoff)
+                        {
+                            const auto ratio = std::tan (pi * frequency (x) / static_cast<float> (rate))
+                                             / std::tan (pi * cutoff / static_cast<float> (rate));
+                            const auto squared = ratio * ratio;
+                            return 1.0f / (1.0f + squared * squared);
+                        };
+                        const std::array<float, 3> magnitudes { low (hz[0]),
+                            (1.0f - low (hz[0])) * low (hz[1]), (1.0f - low (hz[0])) * (1.0f - low (hz[1])) };
+                        return 1.0f + juce::Decibels::gainToDecibels (magnitudes[band], -48.0f) / 48.0f;
+                    });
+                const auto choice = std::max (0, transferStage.getSelectedItemIndex());
+                const auto stage = choice >= 6 ? settings.global
+                                               : settings.bands[static_cast<size_t> (choice / 2)].stages[choice % 2];
+                const auto drive = juce::Decibels::decibelsToGain (stage.drive);
+                const auto output = juce::Decibels::decibelsToGain (stage.output);
+                g.setColour (juce::Colours::dimgrey);
+                g.drawHorizontalLine (juce::roundToInt (transfer.getCentreY()), transfer.getX(), transfer.getRight());
+                draw (transfer, juce::Colours::aquamarine, [&] (float x)
+                {
+                    const auto input = 2.0f * x - 1.0f;
+                    const auto y = dsp::distortionTransfer (stage.algorithm, input, drive, stage.shape, stage.bias);
+                    return 0.5f + 0.45f * (input * (1.0f - stage.mix) + y * stage.mix * output);
+                });
+                draw (fft, juce::Colours::skyblue, [&] (float x)
+                {
+                    const auto bins = frequency (x) * dsp::SpectrumAnalysis::fftSize / static_cast<float> (rate);
+                    const auto& magnitudes = spectrum.getMagnitudesDb();
+                    const auto lo = juce::jlimit (0, dsp::SpectrumAnalysis::numBins - 2, static_cast<int> (bins));
+                    const auto y = juce::jmap (bins - static_cast<float> (lo), magnitudes[lo], magnitudes[lo + 1]);
+                    return 1.0f + y / 48.0f;
+                });
+                g.setColour (juce::Colours::lightgrey);
+                g.drawText ("In / Band / Out  dBFS", meterArea.removeFromTop (21), juce::Justification::centredLeft);
+                const auto decibels = [] (float level) { return juce::Decibels::gainToDecibels (level, -60.0f); };
+                const std::array<const char*, 5> names { "In", "Low", "Mid", "High", "Out" };
+                const std::array<float, 5> db { decibels (meters.input), decibels (meters.band[0]),
+                    decibels (meters.band[1]), decibels (meters.band[2]), peakDb };
+                const auto height = std::max (1, (meterArea.getHeight() - 16) / 5);
+                for (size_t i = 0; i < db.size(); ++i)
+                {
+                    auto row = meterArea.removeFromTop (height);
+                    g.setColour (juce::Colours::lightgrey);
+                    g.drawText (names[i], row.removeFromLeft (34), juce::Justification::centredLeft);
+                    g.drawText (juce::String (db[i], 1), row.removeFromRight (40), juce::Justification::centredRight);
+                    g.setColour ((i > 0 && i < 4) ? colours[i - 1] : juce::Colours::silver);
+                    g.fillRect (row.reduced (0, 3).withWidth (juce::roundToInt (row.getWidth()
+                        * juce::jlimit (0.0f, 1.0f, (db[i] + 60.0f) / 60.0f))));
+                }
+                g.drawText ("Gain match  " + juce::String (meters.compensationDb, 1) + " dB", meterArea,
+                            juce::Justification::centredLeft);
+            }
+
             static juce::Rectangle<float> panel (juce::Graphics& g, juce::Rectangle<int> area, juce::String caption)
             {
                 g.setColour (juce::Colours::lightgrey);
@@ -192,24 +383,49 @@ namespace reverseghast
             void timerCallback() override
             {
                 auto& fifo = processor.waveformData();
-                auto toSkip = juce::jmax (0, fifo.getNumReady() - static_cast<int> (samples.size()));
-                while (toSkip > 0)
-                    toSkip -= fifo.pop (scratch.data(), juce::jmin (toSkip, static_cast<int> (scratch.size())));
-                const auto count = fifo.pop (scratch.data(), static_cast<int> (scratch.size()));
-                if (count > 0)
+                auto ready = fifo.getNumReady();
+                while (ready > 0)
                 {
+                    const auto count = fifo.pop (scratch.data(), juce::jmin (ready, static_cast<int> (scratch.size())));
+                    if (count == 0)
+                        break;
+                    ready -= count;
+                    for (int i = 0; i < count; ++i)
+                        spectrum.pushSample (scratch[static_cast<size_t> (i)]);
                     std::move (samples.begin() + count, samples.end(), samples.begin());
                     std::copy_n (scratch.begin(), count, samples.end() - count);
                 }
                 const auto peak = juce::Decibels::gainToDecibels (processor.metering().getOutputPeak(), -60.0f);
                 peakDb = juce::jmax (peak, peakDb - 2.0f);
+                const auto levels = processor.distortionLevels();
+                meters.input = std::max (meters.input * 0.8f, levels.input);
+                for (size_t i = 0; i < meters.band.size(); ++i)
+                    meters.band[i] = std::max (meters.band[i] * 0.8f, levels.band[i]);
+                meters.compensationDb = levels.compensationDb;
                 repaint();
             }
 
             PluginProcessor& processor;
             ParameterReader reader;
+            dsp::SpectrumAnalysis spectrum;
+            dsp::DistortionLevels meters;
+            juce::ComboBox transferStage;
             std::array<float, 2048> samples {}, scratch {};
             float peakDb = -60.0f;
+            bool distortionPage = false;
+        };
+
+        class EditorTabs final : public juce::TabbedComponent
+        {
+        public:
+            explicit EditorTabs (SynthDisplay& target) : TabbedComponent (juce::TabbedButtonBar::TabsAtTop), display (target) {}
+            void currentTabChanged (int, const juce::String& name) override
+            {
+                display.showDistortion (name == "Distortion");
+            }
+
+        private:
+            SynthDisplay& display;
         };
 
         class DevelopmentEditor final : public juce::AudioProcessorEditor
@@ -217,7 +433,7 @@ namespace reverseghast
         public:
             explicit DevelopmentEditor (PluginProcessor& owner)
                 : AudioProcessorEditor (owner), processor (owner), master (owner.parameterState(), Param::voiceOutput),
-                  display (owner)
+                  display (owner), tabs (display)
             {
                 factory.addItemList (factoryPatchNames(), 1);
                 factory.setTitle ("Factory test sounds");
@@ -235,10 +451,17 @@ namespace reverseghast
                 for (const auto group : { G::oscA, G::oscB, G::sub, G::amp, G::pitch, G::filter, G::voice })
                     tabs.addTab (groupName (group), juce::Colour (0xff303337),
                                  new ControlPage (processor.parameterState(), group), true);
+                auto stages = std::make_unique<juce::TabbedComponent> (juce::TabbedButtonBar::TabsAtTop);
+                stages->setTabBarDepth (27);
+                for (const auto group : { G::distortion, G::distLow, G::distMid, G::distHigh, G::distGlobal,
+                                          G::distPre, G::distPost, G::distSub })
+                    stages->addTab (group == G::distortion ? "Overview" : groupName (group),
+                                    juce::Colour (0xff303337), new ScrollControls (processor.parameterState(), group), true);
+                tabs.addTab ("Distortion", juce::Colour (0xff303337), stages.release(), true);
 
                 setResizable (true, true);
-                setResizeLimits (800, 490, 1380, 720);
-                setSize (930, 510);
+                setResizeLimits (850, 495, 1380, 760);
+                setSize (970, 580);
             }
 
             void paint (juce::Graphics& g) override
@@ -261,7 +484,7 @@ namespace reverseghast
             juce::ComboBox factory;
             ParameterRow master;
             SynthDisplay display;
-            juce::TabbedComponent tabs { juce::TabbedButtonBar::TabsAtTop };
+            EditorTabs tabs;
         };
     }
 

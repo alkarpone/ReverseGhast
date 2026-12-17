@@ -1,6 +1,7 @@
 #include "FactoryPatches.h"
 #include "PluginProcessor.h"
 
+#include <iostream>
 #include <limits>
 #include <set>
 #include <stdexcept>
@@ -39,6 +40,8 @@ namespace
         layout.outputBuses.set (0, mono ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo());
         require (processor.setBusesLayout (layout), "Requested test bus layout was rejected");
         processor.prepareToPlay (rate, 64);
+        const auto latency = processor.getLatencySamples();
+        length += latency;
         StereoSignal signal;
         juce::AudioBuffer<float> audio (mono ? 1 : 2, *std::max_element (blockSizes.begin(), blockSizes.end()));
         juce::MidiBuffer midi;
@@ -63,6 +66,9 @@ namespace
             }
             cursor += count;
         }
+        for (auto& channel : signal)
+            if (! channel.empty())
+                channel.erase (channel.begin(), channel.begin() + latency);
         return signal;
     }
 
@@ -474,22 +480,37 @@ namespace
 
         const std::vector<Event> notes { { 0, juce::MidiMessage::noteOn (1, 45, 1.0f) } };
         const auto names = factoryPatchNames();
-        require (names.size() == 5, "Factory patches are missing");
+        require (names.size() == 11, "Factory patches are missing");
         Signal previous;
+        auto lowestPatchRms = 1.0, highestPatchRms = 0.0;
         for (int i = 0; i < names.size(); ++i)
         {
             loadFactoryPatch (processor.parameterState(), i);
             juce::MemoryBlock state;
             processor.getStateInformation (state);
             const auto original = render (processor, 48000.0, 16000, { 64, 107, 1111 }, notes)[0];
-            require (peak (original, 0, 16000) > 0.025f && original != previous, "Factory patch was silent or duplicated");
+            const auto peakLevel = peak (original, 0, 16000);
+            require (peakLevel > 0.025f && peakLevel < 0.85f && original != previous,
+                     "Factory patch was silent, too loud or duplicated");
             previous = original;
+            if (i >= 5)
+            {
+                double energy = 0.0;
+                for (auto sample : original)
+                    energy += static_cast<double> (sample) * sample;
+                const auto average = std::sqrt (energy / original.size());
+                lowestPatchRms = std::min (lowestPatchRms, average);
+                highestPatchRms = std::max (highestPatchRms, average);
+            }
             set (processor, Param::voiceOutput, -60);
             set (processor, Param::oscAPhase, 137);
             processor.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
             const auto restored = render (processor, 48000.0, 16000, { 79, 512 }, notes)[0];
             require (restored == original, "Restored factory state did not reproduce its audio");
         }
+        std::cout << "Phase 03 factory RMS spread on MIDI 45: "
+                  << 20.0 * std::log10 (highestPatchRms / lowestPatchRms) << " dB\n";
+        require (highestPatchRms < 2.0 * lowestPatchRms, "Distortion patches differ by more than 6 dB RMS.");
         juce::XmlElement legacy ("ReverseGhastState");
         juce::MemoryBlock state;
         juce::AudioProcessor::copyXmlToBinary (legacy, state);
@@ -511,7 +532,7 @@ namespace
         processor.processBlock (audio, midi);
         require (std::abs (last - audio.getSample (0, 0)) < 0.02f && audio.getMagnitude (0, 128) > 0.05f,
                  "Master automation jumped to its target");
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 4; ++i)
             processor.processBlock (audio, midi);
         require (audio.getMagnitude (0, 128) == 0.0f, "Smoothed master failed to reach mute");
 
@@ -532,6 +553,49 @@ namespace
                          "Synth automation generated a nonfinite sample");
         }
     }
+
+    void distortionIntegrationTest()
+    {
+        PluginProcessor processor;
+        setupSine (processor);
+        set (processor, Param::distBypass, 0);
+        set (processor, Param::distOversampling, 2);
+        set (processor, Param::distGlobalAlgorithm, static_cast<float> (Algorithm::soft));
+        set (processor, Param::distGlobalBypass, 0);
+        set (processor, Param::distGlobalDrive, 24);
+        set (processor, Param::distPlacement, 1);
+        set (processor, Param::ampRise, 190);
+        set (processor, Param::ampDelay, 22);
+        const std::vector<Event> notes { { 27, juce::MidiMessage::noteOn (1, 45, 1.0f) } };
+        for (auto sampleRate : { 44100.0, 48000.0, 96000.0 })
+        {
+            const auto time = [sampleRate] (double seconds) { return static_cast<int> (sampleRate * seconds); };
+            const auto signal = render (processor, sampleRate, time (0.25), { 1, 23, 257, 1024 }, notes)[0];
+            const auto reference = render (processor, sampleRate, time (0.25), { 211 }, notes)[0];
+            require (signal == reference, "Active distortion changed with host block boundaries.");
+            require (peak (signal, 0, time (0.018)) < 1.0e-5f
+                     && peak (signal, time (0.04), time (0.06)) < 0.3f * peak (signal, time (0.17), time (0.21)),
+                     "A MIDI-triggered PRE envelope lost its delay or buildup.");
+        }
+
+        std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+        juce::TabbedComponent* tabs = nullptr;
+        for (auto* child : editor->getChildren())
+            if (auto* tabbed = dynamic_cast<juce::TabbedComponent*> (child))
+                tabs = tabbed;
+        require (tabs != nullptr, "Development editor failed to construct its tabs.");
+        tabs->setCurrentTabIndex (tabs->getNumTabs() - 1);
+        auto* distortionTabs = dynamic_cast<juce::TabbedComponent*> (tabs->getCurrentContentComponent());
+        require (distortionTabs != nullptr && distortionTabs->getNumTabs() == 8,
+                 "Development editor failed to construct distortion controls.");
+        juce::Image image (juce::Image::ARGB, editor->getWidth(), editor->getHeight(), true);
+        juce::Graphics graphics (image);
+        for (int i = 0; i < distortionTabs->getNumTabs(); ++i)
+        {
+            distortionTabs->setCurrentTabIndex (i);
+            editor->paintEntireComponent (graphics, true);
+        }
+    }
 }
 
 void testSynthesis()
@@ -544,4 +608,5 @@ void testSynthesis()
     retriggerAndGlideTest();
     pitchAndSubTest();
     automationAndPatchesTest();
+    distortionIntegrationTest();
 }

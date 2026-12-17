@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_dsp/juce_dsp.h>
+#include <array>
 
 namespace reverseghast::dsp
 {
@@ -21,6 +22,8 @@ namespace reverseghast::dsp
 
 				/** Coefficient updates are block rate, never per sample. */
 				void updateParameters (float subCrossoverHz, float textureCrossoverHz);
+				static std::array<float, 2> orderedFrequencies (double sampleRate, float low, float high) noexcept;
+				std::array<float, 3> splitSample (int channel, float sample) noexcept;
 
 				/** Splits input into three pre-allocated band buffers of matching size. */
 				void process (const juce::AudioBuffer<float>& input,

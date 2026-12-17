@@ -3,7 +3,8 @@
 ReverseGhast is a monophonic MIDI reverse bass instrument for hardtechno,
 hardstyle and hard trance. It synthesizes the sound from two unison oscillators
 and a dedicated mono sub. The development editor exposes the voice, envelopes
-and resonant filter alongside the output meter and live waveform.
+and resonant filter alongside the multiband distortion engine, output meter
+and live analysis displays.
 
 ## Play
 
@@ -21,6 +22,41 @@ Standalone and hosts that omit tempo use 120 BPM. The **Pitch Envelope** tab
 sets the signed sweep amount and its depth for each oscillator. **Follow Main
 Envelope** on the **Sub** tab links the sub timing to the main shape. Switch it
 off to give the sub its own rise, curve, sustain and release.
+
+## Distortion
+
+Open **Distortion** and turn off **Bypass** in **Overview**. The LOW, MID and
+HIGH pages each have input and output gain, solo, mute and two serial
+distortion stages. Turn off a stage's bypass to hear it. The Overview crossover
+controls start at 120 Hz and 2 kHz. The display shows the effective frequencies
+when the controls overlap. Select a stage above the transfer plot to see the
+curve at its current settings. The spectrum and meters show live output and
+band activity.
+
+Use **Pre EQ** to change what drives the distortion, **Global Drive** for
+another stage after the bands, and **Post EQ** to balance the result. In
+**Post Envelope** placement, the rising signal increasingly drives the stages.
+In **Pre Envelope** placement, the envelope controls the level of the driven
+sound. **Protect** keeps the independent mono sub outside the distortion and
+gives you a main-bass overlap control. **Rebuild** cuts overlapping distorted
+lows more aggressively. **Off** runs the combined bass through the stages.
+
+The oversampling selector offers Off, 2x, 4x and 8x. The plugin reports
+65 samples of latency at every setting, including bypass. Output Trim sets
+the processed level. Gain Compensation compares average signal energy and
+holds its gain during the quiet part of the reverse envelope.
+
+The patch menu includes six Phase 03 sounds. Try a held MIDI note around
+45 to hear the reverse buildup.
+
+| Patch | Distortion setup |
+| --- | --- |
+| Classic Hardstyle Reverse | Pre-envelope tube into soft clipping with a protected sub |
+| Industrial Reverse | Wavefolding into asymmetry with a bitcrushed high band |
+| Dark Warehouse | Tape lows, diode mids and filtered highs |
+| Massive Sub | Rebuilt low end under polynomial mids |
+| Harmonic Grinder | Sine shaping into hard clipping with foldback highs |
+| Extreme Destruction | Foldback, asymmetry, rate reduction and global hard clipping |
 
 ## Build and test
 

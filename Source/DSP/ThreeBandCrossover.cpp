@@ -24,20 +24,27 @@ namespace reverseghast::dsp
 				subAllpass.reset();
 		}
 
+		std::array<float, 2> ThreeBandCrossover::orderedFrequencies (double rate, float low, float high) noexcept
+		{
+				const auto limit = static_cast<float> (rate * 0.45);
+				const auto lower = juce::jlimit (20.0f, limit / 1.5f, low);
+				return { lower, juce::jlimit (lower * 1.5f, limit, high) };
+		}
+
 		void ThreeBandCrossover::updateParameters (float subCrossoverHz, float textureCrossoverHz)
 		{
-				const auto nyquistLimit = (float) (sampleRate * 0.45);
+				const auto hz = orderedFrequencies (sampleRate, subCrossoverHz, textureCrossoverHz);
+				subSplit.setCutoffFrequency (hz[0]);
+				textureSplit.setCutoffFrequency (hz[1]);
+				subAllpass.setCutoffFrequency (hz[1]);
+		}
 
-				const auto subHz = juce::jlimit (20.0f, nyquistLimit, subCrossoverHz);
-
-				// The texture crossover must always stay above the sub crossover, otherwise
-				// the BODY band would collapse and the split would become meaningless.
-				const auto textureHz = juce::jlimit (subHz * 1.5f, nyquistLimit,
-																						 juce::jmax (textureCrossoverHz, subHz * 1.5f));
-
-				subSplit.setCutoffFrequency (subHz);
-				textureSplit.setCutoffFrequency (textureHz);
-				subAllpass.setCutoffFrequency (textureHz);
+		std::array<float, 3> ThreeBandCrossover::splitSample (int channel, float sample) noexcept
+		{
+				float low = 0.0f, upper = 0.0f, mid = 0.0f, high = 0.0f;
+				subSplit.processSample (channel, sample, low, upper);
+				textureSplit.processSample (channel, upper, mid, high);
+				return { subAllpass.processSample (channel, low), mid, high };
 		}
 
 		void ThreeBandCrossover::process (const juce::AudioBuffer<float>& input,
@@ -57,15 +64,10 @@ namespace reverseghast::dsp
 
 						for (int i = 0; i < numSamples; ++i)
 						{
-								float low = 0.0f, high = 0.0f;
-								subSplit.processSample (channel, in[i], low, high);
-
-								float mid = 0.0f, top = 0.0f;
-								textureSplit.processSample (channel, high, mid, top);
-
-								sub[i]     = subAllpass.processSample (channel, low);
-								body[i]    = mid;
-								texture[i] = top;
+								const auto bands = splitSample (channel, in[i]);
+								sub[i] = bands[0];
+								body[i] = bands[1];
+								texture[i] = bands[2];
 						}
 				}
 		}

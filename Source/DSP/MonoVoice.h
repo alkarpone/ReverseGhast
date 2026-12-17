@@ -11,6 +11,9 @@ namespace reverseghast::dsp
         Stereo main;
         float sub = 0.0f;
         float outputGain = 0.0f;
+        Stereo preEnvelope;
+        float envelope = 0.0f;
+        float subEnvelope = 0.0f;
     };
 
     class MonoVoice

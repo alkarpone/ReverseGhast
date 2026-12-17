@@ -77,11 +77,42 @@ sample-positioned MIDI note-on, audible playback and note-off release at all
 three sample rates. Standalone audio-device playback and the macOS VST3, AU
 and Standalone builds still need host verification.
 
+## Phase 03 reuse and verification
+
+The new graph uses the migrated `ThreeBandCrossover` with its paired
+fourth-order Linkwitz–Riley split and LOW all-pass. The scalar entry point
+lets the serial bands run inside one oversampling lane. The buffer entry
+point uses the same split. Phase 03 uses `Waveshapers` for soft clipping and
+`Distortion` for the BassMutator hard-clip, tanh and triangle-fold primitives.
+The quantisation and sample-hold techniques from `TextureProcessor` are
+available as separate effects, with the original migrated texture chain
+left intact. The migrated EQ coefficient design patterns carry over to the
+bypassable pre/post bank. The new final peak guard uses a high knee to
+preserve level through ordinary playback. It leaves the migrated
+`OutputProtection` and `ClipperProcessor` curves available for their
+original callers. `MeteringData`, `SpectrumFifo` and `SpectrumAnalysis`
+serve the development editor.
+
+The new stage runner, algorithm-specific curves, oversampling lanes, sub
+handoff and gain compensation live under `Source/DSP/`. ReverseGhast uses
+the shared JUCE checkout for the FIR filters. The instrument buses, original
+APVTS identifiers and binary XML format carry over from Phase 02.
+
+Phase 03 Windows x64 Release produced the VST3 and Standalone packages.
+CTest passed at 44.1, 48 and 96 kHz, including block sizes from 1 to 4,000
+samples. The measured band reconstruction departed from unity by at most
+0.009 dB at the tested frequencies. The VST3 SDK host smoke test verified
+reported latency, sample-positioned MIDI onset and release at all three rates.
+Pluginval 1.0.4 passed strictness 10, including editor lifecycle, automation
+and state restoration. Platform checks for macOS and audio-device playback
+in Standalone remain pending.
+
 ## Graphify
 
-The MCP tools inspect the published graph. The foundation graph matches
-`55624a70493bce98df71d47a276bab839be518a9`. Pushes to the connected repository
-trigger indexing. Once the Phase 02 revision is indexed, verify
-`MonoVoice`, `Oscillator`, `ReverseEnvelope`, `PitchEnvelope` and
-`SynthFilter` by symbol, then check the dependencies of
-`Source/DSP/MonoVoice.h` and `Source/PluginProcessor.h`.
+The promoted graph includes Phase 02 at
+`8dfcb4c61dcd8af0c8407a92d4a1116768638db4` and matched checkout HEAD when
+Phase 03 began. Graphify showed 795 nodes, 1,165 edges and 38 communities.
+Pushes to the connected repository trigger indexing. Verify Phase 03 by
+comparing the promoted commit to its published SHA and looking up
+`DistortionEngine`, `distortionTransfer` and the processor and distortion
+test dependencies.

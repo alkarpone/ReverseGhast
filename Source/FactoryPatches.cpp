@@ -5,6 +5,8 @@ namespace reverseghast
     namespace
     {
         using P = Param;
+        using A = dsp::Algorithm;
+        constexpr float mode (A algorithm) noexcept { return static_cast<float> (algorithm); }
         struct Setting { P parameter; float value; };
         struct Patch { const char* name; std::initializer_list<Setting> settings; };
 
@@ -36,6 +38,57 @@ namespace reverseghast
                 { P::oscALevel, 0 }, { P::oscBLevel, 0 }, { P::subLevel, 78 }, { P::subFollow, 0 },
                 { P::subRise, 245 }, { P::subCurve, 3 }, { P::subSustain, 86 }, { P::subRelease, 140 },
                 { P::filterMode, 3 }, { P::voiceOutput, -6 }
+            } },
+            { "Classic Hardstyle Reverse", {
+                { P::distBypass, 0 }, { P::distOversampling, 2 }, { P::distSubMode, 1 },
+                { P::distMidAAlgorithm, mode (A::tube) }, { P::distMidADrive, 14 }, { P::distMidAMix, 74 },
+                { P::distMidABypass, 0 }, { P::distMidBBypass, 0 }, { P::distMidBDrive, 3 },
+                { P::distMidBMix, 40 }, { P::distLowAAlgorithm, mode (A::tape) }, { P::distLowABypass, 0 },
+                { P::distLowAMix, 38 }, { P::distHighABypass, 0 }, { P::distHighADrive, 12 },
+                { P::distPlacement, 1 }, { P::distTrim, -4 }, { P::ampRise, 190 }, { P::pitchAmount, -3 }
+            } },
+            { "Industrial Reverse", {
+                { P::distBypass, 0 }, { P::distOversampling, 2 }, { P::distSubMode, 1 },
+                { P::oscAWave, 4 }, { P::oscAWidth, 32 }, { P::oscBWave, 5 }, { P::oscBLevel, 16 },
+                { P::distMidAAlgorithm, mode (A::wavefold) }, { P::distMidAShape, 67 }, { P::distMidADrive, 19 },
+                { P::distMidABypass, 0 }, { P::distMidAMix, 73 }, { P::distMidBAlgorithm, mode (A::asymmetric) },
+                { P::distMidBBypass, 0 }, { P::distMidBBias, 14 }, { P::distHighAAlgorithm, mode (A::crush) },
+                { P::distHighABypass, 0 }, { P::distHighAShape, 82 }, { P::distHighADrive, 13 },
+                { P::distPostHs, 1 }, { P::distPostHsGain, -3 }, { P::distTrim, -5 }
+            } },
+            { "Dark Warehouse", {
+                { P::distBypass, 0 }, { P::distOversampling, 1 }, { P::distSubMode, 1 }, { P::distHighHz, 1400 },
+                { P::distPreLp, 1 }, { P::distPreLpHz, 2200 }, { P::distPostHs, 1 }, { P::distPostHsGain, -8 },
+                { P::distLowAAlgorithm, mode (A::tape) }, { P::distLowABypass, 0 }, { P::distLowADrive, 7 },
+                { P::distLowAMix, 33 }, { P::distMidAAlgorithm, mode (A::diode) }, { P::distMidABypass, 0 },
+                { P::distMidADrive, 16 }, { P::distMidABias, -12 }, { P::distTrim, -2 },
+                { P::filterCutoff, 1400 }, { P::ampRise, 285 }, { P::ampCurve, 3 }
+            } },
+            { "Massive Sub", {
+                { P::distBypass, 0 }, { P::distOversampling, 2 }, { P::distSubMode, 2 },
+                { P::subLevel, 63 }, { P::distSubHz, 115 }, { P::distSubSat, 12 }, { P::distSubLevel, -1.5f },
+                { P::distLowAAlgorithm, mode (A::tube) }, { P::distLowABypass, 0 }, { P::distLowAMix, 42 },
+                { P::distMidAAlgorithm, mode (A::polynomial) }, { P::distMidABypass, 0 }, { P::distMidADrive, 11 },
+                { P::distMidAMix, 60 }, { P::oscBLevel, 15 }, { P::ampRise, 235 }, { P::distTrim, -4 }
+            } },
+            { "Harmonic Grinder", {
+                { P::distBypass, 0 }, { P::distOversampling, 2 }, { P::distSubMode, 1 },
+                { P::distPlacement, 1 }, { P::distLowHz, 160 }, { P::distHighHz, 2700 },
+                { P::distMidAAlgorithm, mode (A::sine) }, { P::distMidABypass, 0 }, { P::distMidADrive, 12 },
+                { P::distMidABias, 10 }, { P::distMidBAlgorithm, mode (A::hard) }, { P::distMidBBypass, 0 },
+                { P::distMidBShape, 37 }, { P::distHighAAlgorithm, mode (A::foldback) },
+                { P::distHighABypass, 0 }, { P::distHighAMix, 52 }, { P::distHighADrive, 14 },
+                { P::distPreMid, 1 }, { P::distPreMidGain, 4 }, { P::distTrim, -4 }
+            } },
+            { "Extreme Destruction", {
+                { P::distBypass, 0 }, { P::distOversampling, 3 }, { P::distSubMode, 2 },
+                { P::oscAWave, 3 }, { P::oscBWave, 5 }, { P::oscBLevel, 20 }, { P::filterCutoff, 5300 },
+                { P::distMidAAlgorithm, mode (A::foldback) }, { P::distMidABypass, 0 }, { P::distMidADrive, 23 },
+                { P::distMidBAlgorithm, mode (A::asymmetric) }, { P::distMidBBypass, 0 }, { P::distMidBBias, 25 },
+                { P::distHighAAlgorithm, mode (A::reduce) }, { P::distHighABypass, 0 }, { P::distHighAShape, 75 },
+                { P::distHighAMix, 68 }, { P::distGlobalAlgorithm, mode (A::hard) }, { P::distGlobalBypass, 0 },
+                { P::distGlobalDrive, 9 }, { P::distGlobalMix, 35 }, { P::distAuto, 1 }, { P::distMax, 3 },
+                { P::distTrim, -5 }, { P::ampRise, 165 }
             } }
         };
     }

@@ -225,6 +225,7 @@ namespace reverseghast::dsp
         const auto a = oscA.next (note + pitch * depthA.getNextValue());
         const auto b = oscB.next (note + pitch * depthB.getNextValue());
         auto main = filter.next ({ a.left + b.left, a.right + b.right }, note, mainEnvelope);
+        const Stereo preEnvelope { finiteSample (main.left * velocityGain), finiteSample (main.right * velocityGain) };
         auto low = sub.next (note + pitch * depthSub.getNextValue()).left;
         main.left = finiteSample (main.left * mainEnvelope * velocityGain);
         main.right = finiteSample (main.right * mainEnvelope * velocityGain);
@@ -241,7 +242,7 @@ namespace reverseghast::dsp
         const auto blend = shapeCurve (Curve::smooth, transition.getCurrentValue());
         transition.getNextValue();
         lastFrame = { { main.left + correction.main.left * blend, main.right + correction.main.right * blend },
-                      low + correction.sub * blend, master.getNextValue() };
+                      low + correction.sub * blend, master.getNextValue(), preEnvelope, mainEnvelope, subEnvelope };
         return lastFrame;
     }
 }

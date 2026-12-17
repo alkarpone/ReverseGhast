@@ -24,3 +24,7 @@
   falling back to conventional codebase exploration.
 - After significant source code changes, refresh the ReverseGhast
   Graphify index if supported and verify its indexed commit.
+- After completing each implementation phase, run the relevant checks,
+  update the checkpoint and documentation, commit the phase and push it to
+  the tracked branch on GitHub. The push triggers Graphify indexing. Compare
+  the indexed SHA with the pushed commit and record the verification result.

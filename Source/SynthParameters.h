@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DSP/SynthTypes.h"
+#include "DSP/DistortionEngine.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 
@@ -83,11 +84,119 @@ namespace reverseghast
         voiceGlideMode,
         voiceGlide,
         voiceOutput,
+
+        distBypass,
+        distOversampling,
+        distPlacement,
+        distLowHz,
+        distHighHz,
+        distTrim,
+        distAuto,
+        distStrength,
+        distSpeed,
+        distMax,
+        distLowInput,
+        distLowOutput,
+        distLowSolo,
+        distLowMute,
+        distLowBypass,
+        distLowAAlgorithm,
+        distLowADrive,
+        distLowAShape,
+        distLowABias,
+        distLowAMix,
+        distLowAOutput,
+        distLowABypass,
+        distLowBAlgorithm,
+        distLowBDrive,
+        distLowBShape,
+        distLowBBias,
+        distLowBMix,
+        distLowBOutput,
+        distLowBBypass,
+        distMidInput,
+        distMidOutput,
+        distMidSolo,
+        distMidMute,
+        distMidBypass,
+        distMidAAlgorithm,
+        distMidADrive,
+        distMidAShape,
+        distMidABias,
+        distMidAMix,
+        distMidAOutput,
+        distMidABypass,
+        distMidBAlgorithm,
+        distMidBDrive,
+        distMidBShape,
+        distMidBBias,
+        distMidBMix,
+        distMidBOutput,
+        distMidBBypass,
+        distHighInput,
+        distHighOutput,
+        distHighSolo,
+        distHighMute,
+        distHighBypass,
+        distHighAAlgorithm,
+        distHighADrive,
+        distHighAShape,
+        distHighABias,
+        distHighAMix,
+        distHighAOutput,
+        distHighABypass,
+        distHighBAlgorithm,
+        distHighBDrive,
+        distHighBShape,
+        distHighBBias,
+        distHighBMix,
+        distHighBOutput,
+        distHighBBypass,
+        distSubMode,
+        distSubHz,
+        distSubLevel,
+        distSubSat,
+        distOverlap,
+        distGlobalAlgorithm,
+        distGlobalDrive,
+        distGlobalShape,
+        distGlobalBias,
+        distGlobalMix,
+        distGlobalOutput,
+        distGlobalBypass,
+        distPreHp,
+        distPreHpHz,
+        distPreLp,
+        distPreLpHz,
+        distPreLs,
+        distPreLsHz,
+        distPreLsGain,
+        distPreMid,
+        distPreMidHz,
+        distPreMidGain,
+        distPreMidQ,
+        distPreHs,
+        distPreHsHz,
+        distPreHsGain,
+        distPostLs,
+        distPostLsHz,
+        distPostLsGain,
+        distPostMid,
+        distPostMidHz,
+        distPostMidGain,
+        distPostMidQ,
+        distPostHs,
+        distPostHsHz,
+        distPostHsGain,
         count
     };
 
-    enum class ControlGroup { oscA, oscB, sub, amp, pitch, filter, voice };
-    enum class ControlKind { number, wave, subWave, toggle, curve, time, division, filter, voice, priority, glide };
+    enum class ControlGroup { oscA, oscB, sub, amp, pitch, filter, voice, distortion, distLow, distMid, distHigh, distSub, distGlobal, distPre, distPost };
+    enum class ControlKind
+    {
+        number, wave, subWave, toggle, curve, time, division, filter, voice, priority, glide,
+        algorithm, oversampling, placement, subMode
+    };
 
     struct ParamSpec
     {
@@ -113,6 +222,7 @@ namespace reverseghast
         explicit ParameterReader (juce::AudioProcessorValueTreeState&);
         float read (Param) const noexcept;
         dsp::VoiceSettings voiceSettings() const noexcept;
+        dsp::DistortionSettings distortionSettings() const noexcept;
 
     private:
         std::array<const std::atomic<float>*, parameterCount> raw {};

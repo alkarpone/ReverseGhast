@@ -89,6 +89,110 @@ namespace reverseghast
             { Group::voice, "voice_glide_mode", "Glide Mode", Kind::glide, 1.0f },
             { Group::voice, "voice_glide", "Glide Time", Kind::number, 0.0f, "ms", 0.0f, 1500.0f, 0.1f, 130.0f },
             { Group::voice, "voice_output", "Master Output", Kind::number, -8.0f, "dB", -60.0f, 6.0f, 0.1f },
+
+            { Group::distortion, "dist_bypass", "Bypass", Kind::toggle, 1.0f },
+            { Group::distortion, "dist_oversampling", "Oversampling", Kind::oversampling, 0.0f },
+            { Group::distortion, "dist_placement", "Envelope Placement", Kind::placement, 0.0f },
+            { Group::distortion, "dist_low_hz", "Low Crossover", Kind::number, 120.0f, "Hz", 35.0f, 1000.0f, 0.1f, 120.0f },
+            { Group::distortion, "dist_high_hz", "High Crossover", Kind::number, 2000.0f, "Hz", 450.0f, 14000.0f, 0.1f, 2000.0f },
+            { Group::distortion, "dist_trim", "Output Trim", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distortion, "dist_auto", "Gain Compensation", Kind::toggle, 0.0f },
+            { Group::distortion, "dist_strength", "Compensation Strength", Kind::number, 75.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distortion, "dist_speed", "Compensation Speed", Kind::number, 800.0f, "ms", 250.0f, 3000.0f, 1.0f, 800.0f },
+            { Group::distortion, "dist_max", "Max Compensation", Kind::number, 6.0f, "dB", 0.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_input", "Band Input", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_output", "Band Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_solo", "Solo", Kind::toggle, 0.0f },
+            { Group::distLow, "dist_low_mute", "Mute", Kind::toggle, 0.0f },
+            { Group::distLow, "dist_low_bypass", "Band Bypass", Kind::toggle, 0.0f },
+            { Group::distLow, "dist_low_a_algorithm", "A Algorithm", Kind::algorithm, 0.0f },
+            { Group::distLow, "dist_low_a_drive", "A Drive", Kind::number, 6.0f, "dB", 0.0f, 36.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_a_shape", "A Shape", Kind::number, 50.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_a_bias", "A Bias", Kind::number, 0.0f, "%", -100.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_a_mix", "A Mix", Kind::number, 100.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_a_output", "A Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_a_bypass", "A Bypass", Kind::toggle, 1.0f },
+            { Group::distLow, "dist_low_b_algorithm", "B Algorithm", Kind::algorithm, 0.0f },
+            { Group::distLow, "dist_low_b_drive", "B Drive", Kind::number, 6.0f, "dB", 0.0f, 36.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_b_shape", "B Shape", Kind::number, 50.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_b_bias", "B Bias", Kind::number, 0.0f, "%", -100.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_b_mix", "B Mix", Kind::number, 100.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_b_output", "B Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distLow, "dist_low_b_bypass", "B Bypass", Kind::toggle, 1.0f },
+            { Group::distMid, "dist_mid_input", "Band Input", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_output", "Band Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_solo", "Solo", Kind::toggle, 0.0f },
+            { Group::distMid, "dist_mid_mute", "Mute", Kind::toggle, 0.0f },
+            { Group::distMid, "dist_mid_bypass", "Band Bypass", Kind::toggle, 0.0f },
+            { Group::distMid, "dist_mid_a_algorithm", "A Algorithm", Kind::algorithm, 0.0f },
+            { Group::distMid, "dist_mid_a_drive", "A Drive", Kind::number, 6.0f, "dB", 0.0f, 36.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_a_shape", "A Shape", Kind::number, 50.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_a_bias", "A Bias", Kind::number, 0.0f, "%", -100.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_a_mix", "A Mix", Kind::number, 100.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_a_output", "A Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_a_bypass", "A Bypass", Kind::toggle, 1.0f },
+            { Group::distMid, "dist_mid_b_algorithm", "B Algorithm", Kind::algorithm, 0.0f },
+            { Group::distMid, "dist_mid_b_drive", "B Drive", Kind::number, 6.0f, "dB", 0.0f, 36.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_b_shape", "B Shape", Kind::number, 50.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_b_bias", "B Bias", Kind::number, 0.0f, "%", -100.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_b_mix", "B Mix", Kind::number, 100.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_b_output", "B Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distMid, "dist_mid_b_bypass", "B Bypass", Kind::toggle, 1.0f },
+            { Group::distHigh, "dist_high_input", "Band Input", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_output", "Band Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_solo", "Solo", Kind::toggle, 0.0f },
+            { Group::distHigh, "dist_high_mute", "Mute", Kind::toggle, 0.0f },
+            { Group::distHigh, "dist_high_bypass", "Band Bypass", Kind::toggle, 0.0f },
+            { Group::distHigh, "dist_high_a_algorithm", "A Algorithm", Kind::algorithm, 0.0f },
+            { Group::distHigh, "dist_high_a_drive", "A Drive", Kind::number, 6.0f, "dB", 0.0f, 36.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_a_shape", "A Shape", Kind::number, 50.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_a_bias", "A Bias", Kind::number, 0.0f, "%", -100.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_a_mix", "A Mix", Kind::number, 100.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_a_output", "A Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_a_bypass", "A Bypass", Kind::toggle, 1.0f },
+            { Group::distHigh, "dist_high_b_algorithm", "B Algorithm", Kind::algorithm, 0.0f },
+            { Group::distHigh, "dist_high_b_drive", "B Drive", Kind::number, 6.0f, "dB", 0.0f, 36.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_b_shape", "B Shape", Kind::number, 50.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_b_bias", "B Bias", Kind::number, 0.0f, "%", -100.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_b_mix", "B Mix", Kind::number, 100.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_b_output", "B Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distHigh, "dist_high_b_bypass", "B Bypass", Kind::toggle, 1.0f },
+            { Group::distSub, "dist_sub_mode", "Sub Protection", Kind::subMode, 0.0f },
+            { Group::distSub, "dist_sub_hz", "Protection Crossover", Kind::number, 100.0f, "Hz", 35.0f, 250.0f, 0.1f, 100.0f },
+            { Group::distSub, "dist_sub_level", "Clean Sub Level", Kind::number, 0.0f, "dB", -36.0f, 0.0f, 0.1f, 0.0f },
+            { Group::distSub, "dist_sub_sat", "Sub Saturation", Kind::number, 0.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distSub, "dist_sub_overlap", "Protect Low Attenuation", Kind::number, 35.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distGlobal, "dist_global_algorithm", "Algorithm", Kind::algorithm, 0.0f },
+            { Group::distGlobal, "dist_global_drive", "Drive", Kind::number, 6.0f, "dB", 0.0f, 36.0f, 0.1f, 0.0f },
+            { Group::distGlobal, "dist_global_shape", "Shape", Kind::number, 50.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distGlobal, "dist_global_bias", "Bias", Kind::number, 0.0f, "%", -100.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distGlobal, "dist_global_mix", "Mix", Kind::number, 100.0f, "%", 0.0f, 100.0f, 0.1f, 0.0f },
+            { Group::distGlobal, "dist_global_output", "Output", Kind::number, 0.0f, "dB", -24.0f, 12.0f, 0.1f, 0.0f },
+            { Group::distGlobal, "dist_global_bypass", "Bypass", Kind::toggle, 1.0f },
+            { Group::distPre, "dist_pre_hp", "High-pass Enable", Kind::toggle, 0.0f },
+            { Group::distPre, "dist_pre_hp_hz", "High-pass Frequency", Kind::number, 30.0f, "Hz", 20.0f, 800.0f, 0.1f, 30.0f },
+            { Group::distPre, "dist_pre_lp", "Low-pass Enable", Kind::toggle, 0.0f },
+            { Group::distPre, "dist_pre_lp_hz", "Low-pass Frequency", Kind::number, 10000.0f, "Hz", 300.0f, 20000.0f, 0.1f, 10000.0f },
+            { Group::distPre, "dist_pre_ls", "Low Shelf Enable", Kind::toggle, 0.0f },
+            { Group::distPre, "dist_pre_ls_hz", "Low Shelf Frequency", Kind::number, 180.0f, "Hz", 35.0f, 800.0f, 0.1f, 180.0f },
+            { Group::distPre, "dist_pre_ls_gain", "Low Shelf Gain", Kind::number, 0.0f, "dB", -18.0f, 18.0f, 0.1f, 0.0f },
+            { Group::distPre, "dist_pre_mid", "Mid Peak Enable", Kind::toggle, 0.0f },
+            { Group::distPre, "dist_pre_mid_hz", "Mid Peak Frequency", Kind::number, 900.0f, "Hz", 100.0f, 10000.0f, 0.1f, 900.0f },
+            { Group::distPre, "dist_pre_mid_gain", "Mid Peak Gain", Kind::number, 0.0f, "dB", -18.0f, 18.0f, 0.1f, 0.0f },
+            { Group::distPre, "dist_pre_mid_q", "Mid Peak Q", Kind::number, 0.9f, "Q", 0.25f, 8.0f, 0.01f, 0.9f },
+            { Group::distPre, "dist_pre_hs", "High Shelf Enable", Kind::toggle, 0.0f },
+            { Group::distPre, "dist_pre_hs_hz", "High Shelf Frequency", Kind::number, 3500.0f, "Hz", 500.0f, 14000.0f, 0.1f, 3500.0f },
+            { Group::distPre, "dist_pre_hs_gain", "High Shelf Gain", Kind::number, 0.0f, "dB", -18.0f, 18.0f, 0.1f, 0.0f },
+            { Group::distPost, "dist_post_ls", "Low Shelf Enable", Kind::toggle, 0.0f },
+            { Group::distPost, "dist_post_ls_hz", "Low Shelf Frequency", Kind::number, 180.0f, "Hz", 35.0f, 800.0f, 0.1f, 180.0f },
+            { Group::distPost, "dist_post_ls_gain", "Low Shelf Gain", Kind::number, 0.0f, "dB", -18.0f, 18.0f, 0.1f, 0.0f },
+            { Group::distPost, "dist_post_mid", "Mid Peak Enable", Kind::toggle, 0.0f },
+            { Group::distPost, "dist_post_mid_hz", "Mid Peak Frequency", Kind::number, 900.0f, "Hz", 100.0f, 10000.0f, 0.1f, 900.0f },
+            { Group::distPost, "dist_post_mid_gain", "Mid Peak Gain", Kind::number, 0.0f, "dB", -18.0f, 18.0f, 0.1f, 0.0f },
+            { Group::distPost, "dist_post_mid_q", "Mid Peak Q", Kind::number, 0.9f, "Q", 0.25f, 8.0f, 0.01f, 0.9f },
+            { Group::distPost, "dist_post_hs", "High Shelf Enable", Kind::toggle, 0.0f },
+            { Group::distPost, "dist_post_hs_hz", "High Shelf Frequency", Kind::number, 3500.0f, "Hz", 500.0f, 14000.0f, 0.1f, 3500.0f },
+            { Group::distPost, "dist_post_hs_gain", "High Shelf Gain", Kind::number, 0.0f, "dB", -18.0f, 18.0f, 0.1f, 0.0f },
         };
         static_assert (std::size (specs) == parameterCount);
     }
@@ -109,6 +213,14 @@ namespace reverseghast
             case Group::pitch:  return "Pitch Envelope";
             case Group::filter: return "Filter";
             case Group::voice:  return "Voice";
+            case Group::distortion: return "Distortion";
+            case Group::distLow: return "Low";
+            case Group::distMid: return "Mid";
+            case Group::distHigh: return "High";
+            case Group::distSub: return "Sub Protection";
+            case Group::distGlobal: return "Global Drive";
+            case Group::distPre: return "Pre EQ";
+            case Group::distPost: return "Post EQ";
         }
         return "";
     }
@@ -128,6 +240,11 @@ namespace reverseghast
             case Kind::voice:    return { "Retrigger", "Legato" };
             case Kind::priority: return { "Last", "Lowest", "Highest" };
             case Kind::glide:    return { "Off", "Legato", "Always" };
+            case Kind::algorithm: return { "Soft Clip", "Hard Clip", "Tube", "Tape", "Diode", "Asymmetric",
+                                          "Foldback", "Wavefold", "Sine", "Polynomial", "Bitcrush", "Rate Reduce" };
+            case Kind::oversampling: return { "Off", "2x", "4x", "8x" };
+            case Kind::placement: return { "Post Envelope", "Pre Envelope" };
+            case Kind::subMode: return { "Off", "Protect", "Rebuild" };
             case Kind::toggle:
             case Kind::number:   break;
         }
@@ -139,7 +256,7 @@ namespace reverseghast
         juce::AudioProcessorValueTreeState::ParameterLayout layout;
         for (const auto& spec : specs)
         {
-            const juce::ParameterID id { spec.id, 1 };
+            const juce::ParameterID id { spec.id, spec.group >= Group::distortion ? 2 : 1 };
             const auto name = juce::String (groupName (spec.group)) + " " + spec.label;
             if (spec.kind == Kind::number)
             {
@@ -263,5 +380,85 @@ namespace reverseghast
         settings.legato = enabled (P::voiceMode);
         settings.outputGain = juce::Decibels::decibelsToGain (get (P::voiceOutput), -60.0f);
         return settings;
+    }
+
+    dsp::DistortionSettings ParameterReader::distortionSettings() const noexcept
+    {
+        using P = Param;
+        const auto get = [this] (P p) { return read (p); };
+        const auto percent = [&] (P p) { return 0.01f * get (p); };
+        const auto enabled = [&] (P p) { return get (p) >= 0.5f; };
+        const auto stage = [&] (P algorithm, P drive, P shape, P bias, P mix, P output, P bypass)
+        {
+            return dsp::DistortionStageSettings {
+                static_cast<dsp::Algorithm> (juce::roundToInt (get (algorithm))),
+                get (drive), percent (shape), percent (bias), percent (mix), get (output), enabled (bypass)
+            };
+        };
+        const auto band = [&] (dsp::DistortionStageSettings a, dsp::DistortionStageSettings b,
+                               P input, P output, P solo, P mute, P bypass)
+        {
+            return dsp::DistortionBandSettings { { a, b }, get (input), get (output),
+                                                 enabled (solo), enabled (mute), enabled (bypass) };
+        };
+        const auto pass = [&] (dsp::ToneFilter type, P on, P hz)
+        {
+            return dsp::ToneSettings { type, get (hz), 0.0f, 0.7071f, enabled (on) };
+        };
+        const auto shelf = [&] (dsp::ToneFilter type, P on, P hz, P gain)
+        {
+            return dsp::ToneSettings { type, get (hz), get (gain), 0.7071f, enabled (on) };
+        };
+        const auto peak = [&] (P on, P hz, P gain, P q)
+        {
+            return dsp::ToneSettings { dsp::ToneFilter::peak, get (hz), get (gain), get (q), enabled (on) };
+        };
+        using F = dsp::ToneFilter;
+        dsp::DistortionSettings s;
+        s.bypass = enabled (P::distBypass);
+        s.oversampling = juce::roundToInt (get (P::distOversampling));
+        s.preEnvelope = enabled (P::distPlacement);
+        s.lowHz = get (P::distLowHz);
+        s.highHz = get (P::distHighHz);
+        s.trim = get (P::distTrim);
+        s.autoGain = enabled (P::distAuto);
+        s.strength = percent (P::distStrength);
+        s.speedMs = get (P::distSpeed);
+        s.maxCompensation = get (P::distMax);
+        s.subMode = static_cast<dsp::SubProtectionMode> (juce::roundToInt (get (P::distSubMode)));
+        s.subHz = get (P::distSubHz);
+        s.subLevel = get (P::distSubLevel);
+        s.subSaturation = percent (P::distSubSat);
+        s.overlap = percent (P::distOverlap);
+        s.subPresence = std::min (1.0f, 8.0f * percent (P::subLevel));
+        s.bands[0] = band (
+            stage (P::distLowAAlgorithm, P::distLowADrive, P::distLowAShape, P::distLowABias,
+                   P::distLowAMix, P::distLowAOutput, P::distLowABypass),
+            stage (P::distLowBAlgorithm, P::distLowBDrive, P::distLowBShape, P::distLowBBias,
+                   P::distLowBMix, P::distLowBOutput, P::distLowBBypass),
+            P::distLowInput, P::distLowOutput, P::distLowSolo, P::distLowMute, P::distLowBypass);
+        s.bands[1] = band (
+            stage (P::distMidAAlgorithm, P::distMidADrive, P::distMidAShape, P::distMidABias,
+                   P::distMidAMix, P::distMidAOutput, P::distMidABypass),
+            stage (P::distMidBAlgorithm, P::distMidBDrive, P::distMidBShape, P::distMidBBias,
+                   P::distMidBMix, P::distMidBOutput, P::distMidBBypass),
+            P::distMidInput, P::distMidOutput, P::distMidSolo, P::distMidMute, P::distMidBypass);
+        s.bands[2] = band (
+            stage (P::distHighAAlgorithm, P::distHighADrive, P::distHighAShape, P::distHighABias,
+                   P::distHighAMix, P::distHighAOutput, P::distHighABypass),
+            stage (P::distHighBAlgorithm, P::distHighBDrive, P::distHighBShape, P::distHighBBias,
+                   P::distHighBMix, P::distHighBOutput, P::distHighBBypass),
+            P::distHighInput, P::distHighOutput, P::distHighSolo, P::distHighMute, P::distHighBypass);
+        s.global = stage (P::distGlobalAlgorithm, P::distGlobalDrive, P::distGlobalShape, P::distGlobalBias,
+                          P::distGlobalMix, P::distGlobalOutput, P::distGlobalBypass);
+        s.pre = { pass (F::highPass, P::distPreHp, P::distPreHpHz),
+                  pass (F::lowPass, P::distPreLp, P::distPreLpHz),
+                  shelf (F::lowShelf, P::distPreLs, P::distPreLsHz, P::distPreLsGain),
+                  peak (P::distPreMid, P::distPreMidHz, P::distPreMidGain, P::distPreMidQ),
+                  shelf (F::highShelf, P::distPreHs, P::distPreHsHz, P::distPreHsGain) };
+        s.post = { shelf (F::lowShelf, P::distPostLs, P::distPostLsHz, P::distPostLsGain),
+                   peak (P::distPostMid, P::distPostMidHz, P::distPostMidGain, P::distPostMidQ),
+                   shelf (F::highShelf, P::distPostHs, P::distPostHsHz, P::distPostHsGain) };
+        return s;
     }
 }

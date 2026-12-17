@@ -38,6 +38,8 @@ target_sources(ReverseGhast PRIVATE
     Source/SynthParameters.cpp
     Source/DSP/BodyProcessor.cpp
     Source/DSP/ClipperProcessor.cpp
+    Source/DSP/DistortionAlgorithms.cpp
+    Source/DSP/DistortionEngine.cpp
     Source/DSP/DistortionStageProcessor.cpp
     Source/DSP/EnvelopeFollower.cpp
     Source/DSP/FlangerProcessor.cpp
@@ -69,7 +71,7 @@ target_link_libraries(ReverseGhast
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(ReverseGhastTests Tests/DspTests.cpp Tests/SynthTests.cpp)
+    add_executable(ReverseGhastTests Tests/DspTests.cpp Tests/SynthTests.cpp Tests/DistortionTests.cpp)
     target_include_directories(ReverseGhastTests PRIVATE
         Source "$<TARGET_PROPERTY:ReverseGhast,INCLUDE_DIRECTORIES>")
     target_compile_definitions(ReverseGhastTests PRIVATE

@@ -39,14 +39,22 @@ namespace reverseghast
         juce::AudioProcessorValueTreeState& parameterState() noexcept { return parameters; }
         const dsp::MeteringData& metering() const noexcept { return meter; }
         dsp::SpectrumFifo& waveformData() noexcept { return waveform; }
+        dsp::DistortionLevels distortionLevels() const noexcept;
+        double analysisRate() const noexcept { return currentSampleRate.load (std::memory_order_relaxed); }
         double tempo() const noexcept { return currentTempo.load (std::memory_order_relaxed); }
 
     private:
         juce::AudioProcessorValueTreeState parameters;
         ParameterReader parameterReader;
         dsp::MonoVoice voice;
+        dsp::DistortionEngine distortion;
+        dsp::DistortionEngine::Inputs distortionInput {};
+        dsp::DistortionEngine::Samples masterGain {};
         dsp::MeteringData meter;
         dsp::SpectrumFifo waveform;
+        std::atomic<float> compensation { 0.0f };
+        std::array<std::atomic<float>, 3> bandPeaks {};
+        std::atomic<float> currentSampleRate { 48000.0f };
         std::atomic<float> currentTempo { 120.0f };
         bool prepared = false;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
