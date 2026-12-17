@@ -23,7 +23,7 @@ In the table, `DSP/` expands to `Source/DSP/` in each repository. A stem with
 | Output protection and clipping | `DSP/OutputProtection.{h,cpp}`, `DSP/ClipperProcessor.{h,cpp}` | Same paths | JUCE DSP and C++ math. Retains the DC blocker, tanh ceiling, standalone soft-clip curve and parameter ramps. |
 | Peak metering and FIFO | `DSP/MeteringData.h`, `DSP/SpectrumFifo.h` | Same paths | JUCE buffers and `AbstractFifo`, C++ atomics. |
 | Spectrum computation | `Source/SpectrumAnalyzerComponent.{h,cpp}` | `DSP/SpectrumAnalysis.{h,cpp}` | JUCE FFT and normalized Hann window. Extracted 2048-sample frame assembly, dB floor and frame smoothing without processor, timer, frequency-axis or drawing dependencies. |
-| State and host plumbing | `Source/PluginProcessor.{h,cpp}` | `Source/PluginProcessor.{h,cpp}` | JUCE APVTS and binary XML pattern with a ReverseGhast root and empty layout. The instrument buses and editor are new. |
+| State and host plumbing | `Source/PluginProcessor.{h,cpp}` | `Source/PluginProcessor.{h,cpp}` | JUCE APVTS and binary XML pattern with a ReverseGhast root. Phase 02 adds instrument parameters to this state. |
 | Component tests | `Tests/PhaseScarTests.cpp` | `Tests/DspTests.cpp` | Reused phaser transfer, resonance, stereo isolation and automation checks, and clipper curve, ceiling, automation and bypass checks. CTest replaces the generated MSBuild test-project wrapper. |
 
 The direct ports change namespace and includes. The processing bodies retain
@@ -52,31 +52,36 @@ embeds PhaseScar product names and versioned install paths.
   end-to-end render baselines and its processor allocation audit.
 - Generated project files, generated JUCE wrappers and deploy output.
 
-## Missing or unwired functionality
+## Phase 02 reuse
 
-PhaseScar has no reusable compressor, multiband compressor, look-ahead
-limiter, oversampler, dynamic EQ, synth voice, oscillator, reverse/pitch
-envelope or modulation matrix in this snapshot. Existing band processors,
-peak metering, tempo-aware LFO, envelope follower, filter settings and
-analysis are available as DSP modules. The ReverseGhast instrument leaves DSP
-routing, synthesis, automation controls, sidechain, presets and sample export
-for future phases.
+The voice reuses `MotionTiming` for beat subdivisions, `MeteringData` for
+peak telemetry and `SpectrumFifo` for time-domain waveform transfer. The
+migrated EQ and moving filters lack the combination of selectable resonant
+low-pass, high-pass and band-pass modes with fast cutoff modulation needed
+for the voice. `SynthFilter` uses JUCE's state-variable filter for those
+modes. The new `Oscillator`, `MonoVoice`, `ReverseEnvelope` and
+`PitchEnvelope` handle MIDI synthesis.
+
+A foundation project with an empty `ReverseGhastState` loads the Classic
+Reverse Bass defaults. Phase 02 state stores the instrument's parameter values
+under the same root. PhaseScar states and presets retain their own schemas.
 
 ## Verification
 
-The Windows x64 Release build produced the VST3 and Standalone packages from
-ReverseGhast plus the external JUCE checkout. CTest passed the component, FFT,
-MIDI/bus and state checks. Tracktion pluginval 1.0.4 loaded the VST3 and passed
-strictness level 10. The generated manifest identifies the VST3 as an
-instrument/synth. The tested processor offers mono or stereo output and zero
-audio inputs. The macOS VST3, AU and Standalone builds still need verification
-on macOS.
+The Phase 02 Windows x64 Release build produced the VST3 and Standalone
+packages with the shared JUCE checkout. CTest passed the migrated DSP and
+synthesis checks at 44.1, 48 and 96 kHz. Tracktion pluginval 1.0.4 passed
+strictness level 10, including editor opening, state restoration and parameter
+automation. A VST3 SDK host smoke test loaded the package directly and verified
+sample-positioned MIDI note-on, audible playback and note-off release at all
+three sample rates. Standalone audio-device playback and the macOS VST3, AU
+and Standalone builds still need host verification.
 
 ## Graphify
 
-The MCP tools can inspect the published graph. Pushes to the connected
-repository trigger indexing. After reviewing and pushing the foundation to
-the indexed branch, wait for the ReverseGhast graph revision to match the
-pushed commit. Check `DistortionStageProcessor`, `ThreeBandCrossover` and
-`SpectrumAnalysis` by symbol and confirm that
-`Source/DSP/DistortionStageProcessor.h` imports `DistortionMode.h`.
+The MCP tools inspect the published graph. The foundation graph matches
+`55624a70493bce98df71d47a276bab839be518a9`. Pushes to the connected repository
+trigger indexing. Once the Phase 02 revision is indexed, verify
+`MonoVoice`, `Oscillator`, `ReverseEnvelope`, `PitchEnvelope` and
+`SynthFilter` by symbol, then check the dependencies of
+`Source/DSP/MonoVoice.h` and `Source/PluginProcessor.h`.

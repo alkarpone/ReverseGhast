@@ -9,6 +9,8 @@
 #include <limits>
 #include <stdexcept>
 
+void testSynthesis();
+
 namespace
 {
     void require (bool condition, const char* message)
@@ -37,8 +39,8 @@ namespace
         midi.addEvent (juce::MidiMessage::noteOn (1, 36, 1.0f), 0);
         audio.setSample (0, 0, 1.0f);
         processor.processBlock (audio, midi);
-        require (audio.getMagnitude (0, 64) == 0.0f && midi.isEmpty(),
-                 "Foundation should render silence and consume incoming MIDI");
+        require (audio.getSample (0, 0) == 0.0f && audio.getMagnitude (0, 64) > 0.0f && midi.isEmpty(),
+                 "Instrument should clear input, render the MIDI note and consume MIDI");
 
         juce::MemoryBlock state;
         processor.getStateInformation (state);
@@ -267,7 +269,8 @@ int main()
         testClipper();
         testAnalysis();
         testInstrument();
-        std::cout << "DSP, analysis and instrument foundation checks passed.\n";
+        testSynthesis();
+        std::cout << "DSP, analysis and synthesis checks passed.\n";
         return 0;
     }
     catch (const std::exception& error)

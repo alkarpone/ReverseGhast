@@ -1,6 +1,9 @@
 #pragma once
 
-#include <juce_audio_processors/juce_audio_processors.h>
+#include "SynthParameters.h"
+#include "DSP/MeteringData.h"
+#include "DSP/MonoVoice.h"
+#include "DSP/SpectrumFifo.h"
 
 namespace reverseghast
 {
@@ -9,8 +12,9 @@ namespace reverseghast
     public:
         PluginProcessor();
 
-        void prepareToPlay (double, int) override {}
+        void prepareToPlay (double, int) override;
         void releaseResources() override {}
+        void reset() override;
         bool isBusesLayoutSupported (const BusesLayout&) const override;
         using AudioProcessor::processBlock;
         void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
@@ -21,7 +25,7 @@ namespace reverseghast
         bool acceptsMidi() const override { return JucePlugin_WantsMidiInput != 0; }
         bool producesMidi() const override { return JucePlugin_ProducesMidiOutput != 0; }
         bool isMidiEffect() const override { return JucePlugin_IsMidiEffect != 0; }
-        double getTailLengthSeconds() const override { return 0.0; }
+        double getTailLengthSeconds() const override;
 
         int getNumPrograms() override { return 1; }
         int getCurrentProgram() override { return 0; }
@@ -32,8 +36,19 @@ namespace reverseghast
         void getStateInformation (juce::MemoryBlock&) override;
         void setStateInformation (const void*, int) override;
 
+        juce::AudioProcessorValueTreeState& parameterState() noexcept { return parameters; }
+        const dsp::MeteringData& metering() const noexcept { return meter; }
+        dsp::SpectrumFifo& waveformData() noexcept { return waveform; }
+        double tempo() const noexcept { return currentTempo.load (std::memory_order_relaxed); }
+
     private:
         juce::AudioProcessorValueTreeState parameters;
+        ParameterReader parameterReader;
+        dsp::MonoVoice voice;
+        dsp::MeteringData meter;
+        dsp::SpectrumFifo waveform;
+        std::atomic<float> currentTempo { 120.0f };
+        bool prepared = false;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
     };
 }

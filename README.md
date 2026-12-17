@@ -1,9 +1,26 @@
 # ReverseGhast
 
-ReverseGhast is a JUCE instrument foundation for a MIDI-controlled reverse bass
-synthesizer for hardtechno and hardstyle. The current build accepts MIDI and
-renders silence. It contains reusable PhaseScar DSP modules and a temporary
-editor that displays the product name.
+ReverseGhast is a monophonic MIDI reverse bass instrument for hardtechno,
+hardstyle and hard trance. It synthesizes the sound from two unison oscillators
+and a dedicated mono sub. The development editor exposes the voice, envelopes
+and resonant filter alongside the output meter and live waveform.
+
+## Play
+
+Load the VST3 on a MIDI track, or select a MIDI input in the Standalone audio
+settings. Choose **Load factory patch** in the editor and try held notes around
+MIDI notes 36–48. **Classic Reverse Bass** is the default. **Hardtechno Reverse**
+demonstrates tempo sync and stereo unison. **Deep Rolling Bass** demonstrates
+legato glide, **Aggressive Pitch Sweep** uses a negative sweep and band-pass
+filter, and **Clean Sub Reverse** isolates the dedicated sub.
+
+The **Reverse Envelope** tab sets the buildup from delay through rise, peak
+hold, fade and sustain. Releasing the selected note starts the release from
+the current level. In **BPM Sync**, choose a division for each stage. The
+Standalone and hosts that omit tempo use 120 BPM. The **Pitch Envelope** tab
+sets the signed sweep amount and its depth for each oscillator. **Follow Main
+Envelope** on the **Sub** tab links the sub timing to the main shape. Switch it
+off to give the sub its own rise, curve, sustain and release.
 
 ## Build and test
 
@@ -36,5 +53,5 @@ host-level validation, pass the VST3 bundle to
 [pluginval](https://github.com/Tracktion/pluginval). On macOS, install the AU
 before running `auval -v aumu RvGh RgAu`.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the plugin boundaries and
-[MIGRATION.md](MIGRATION.md) for the component and test provenance.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for voice behavior, routing and state
+and [MIGRATION.md](MIGRATION.md) for component and test provenance.

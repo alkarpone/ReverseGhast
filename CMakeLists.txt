@@ -32,20 +32,27 @@ juce_add_plugin(ReverseGhast
     FORMATS ${reverseghast_formats})
 
 target_sources(ReverseGhast PRIVATE
+    Source/FactoryPatches.cpp
+    Source/PluginEditor.cpp
     Source/PluginProcessor.cpp
+    Source/SynthParameters.cpp
     Source/DSP/BodyProcessor.cpp
     Source/DSP/ClipperProcessor.cpp
     Source/DSP/DistortionStageProcessor.cpp
     Source/DSP/EnvelopeFollower.cpp
     Source/DSP/FlangerProcessor.cpp
     Source/DSP/MotionLFO.cpp
+    Source/DSP/MonoVoice.cpp
     Source/DSP/NotchBankProcessor.cpp
+    Source/DSP/Oscillator.cpp
     Source/DSP/OutputProtection.cpp
     Source/DSP/PhaserFilterProcessor.cpp
     Source/DSP/PostEQProcessor.cpp
     Source/DSP/PreEQProcessor.cpp
     Source/DSP/SpectrumAnalysis.cpp
     Source/DSP/SubProcessor.cpp
+    Source/DSP/SynthEnvelopes.cpp
+    Source/DSP/SynthFilter.cpp
     Source/DSP/TextureProcessor.cpp
     Source/DSP/ThreeBandCrossover.cpp)
 
@@ -62,7 +69,7 @@ target_link_libraries(ReverseGhast
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(ReverseGhastTests Tests/DspTests.cpp)
+    add_executable(ReverseGhastTests Tests/DspTests.cpp Tests/SynthTests.cpp)
     target_include_directories(ReverseGhastTests PRIVATE
         Source "$<TARGET_PROPERTY:ReverseGhast,INCLUDE_DIRECTORIES>")
     target_compile_definitions(ReverseGhastTests PRIVATE

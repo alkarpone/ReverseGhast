@@ -19,3 +19,8 @@
 - Keep ReverseGhast independent of the PhaseScar source directory. Use a
   shared external JUCE checkout and leave the original PhaseScar project
   untouched.
+  - Use the ReverseGhast Graphify repository by default.
+- If Graphify MCP tools are unavailable, explicitly report this before
+  falling back to conventional codebase exploration.
+- After significant source code changes, refresh the ReverseGhast
+  Graphify index if supported and verify its indexed commit.
