@@ -176,32 +176,22 @@ namespace reverseghast::dsp
                 if (values == previous)
                     return;
                 previous = values;
-                using Coefficients = juce::dsp::IIR::ArrayCoefficients<double>;
-                std::array<double, 6> c {};
-                switch (type)
-                {
-                    case ToneFilter::highPass:  c = Coefficients::makeHighPass (rate, hz, resonance); break;
-                    case ToneFilter::lowPass:   c = Coefficients::makeLowPass (rate, hz, resonance); break;
-                    case ToneFilter::lowShelf:  c = Coefficients::makeLowShelf (rate, hz, resonance, linearGain); break;
-                    case ToneFilter::peak:      c = Coefficients::makePeakFilter (rate, hz, resonance, linearGain); break;
-                    case ToneFilter::highShelf: c = Coefficients::makeHighShelf (rate, hz, resonance, linearGain); break;
-                }
-                coefficients = { c[0] / c[3], c[1] / c[3], c[2] / c[3], c[4] / c[3], c[5] / c[3] };
+                coefficients = BiquadCoefficients::make (type, rate, hz, resonance, linearGain);
             }
 
             float tick (float x, std::array<double, 2>& history) const noexcept
             {
                 const auto& c = coefficients;
-                const auto y = c[0] * x + history[0];
-                history[0] = c[1] * x - c[3] * y + history[1];
-                history[1] = c[2] * x - c[4] * y;
+                const auto y = c.b0 * x + history[0];
+                history[0] = c.b1 * x - c.a1 * y + history[1];
+                history[1] = c.b2 * x - c.a2 * y;
                 return static_cast<float> (y);
             }
 
             Ramp frequency, q, level, mix;
             ToneFilter type = ToneFilter::peak;
             std::array<float, 3> previous {};
-            std::array<double, 5> coefficients {};
+            BiquadCoefficients coefficients;
             std::array<std::array<double, 2>, 2> state {};
             double rate = 48000.0;
             int countdown = 0;
@@ -382,13 +372,13 @@ namespace reverseghast::dsp
                 filter.reset();
             global.reset();
             match.reset();
-            std::fill (delay.begin(), delay.end(), Stereo {});
+            std::fill (delay.begin(), delay.end(), Stems {});
             delayIndex = control = 0;
             fresh = true;
         }
 
         void process (const Inputs& inputs, int count, const DistortionSettings& s,
-                      std::array<Stereo, chunkSize>& output, DistortionLevels& levels) noexcept
+                      StemBlock& output, DistortionLevels& levels) noexcept
         {
             configure (s);
             if (oversampling == nullptr)
@@ -418,14 +408,15 @@ namespace reverseghast::dsp
                 for (size_t i = 0; i < block.getNumSamples(); ++i)
                 {
                     const auto sample = next ({ l[i], r[i] }, { pl[i], pr[i] }, sl[i], env[i], subEnv[i], levels);
-                    l[i] = sample.left;
-                    r[i] = sample.right;
+                    l[i] = sample.main.left;
+                    r[i] = sample.main.right;
+                    block.getChannelPointer (postLeft)[i] = sample.sub;
                 }
                 juce::dsp::AudioBlock<float> destination (downPointers.data(), downPointers.size(),
                                                          static_cast<size_t> (count));
                 oversampling->processSamplesDown (destination);
                 for (int i = 0; i < count; ++i)
-                    output[static_cast<size_t> (i)] = { downLeft[i], downRight[i] };
+                    output[static_cast<size_t> (i)] = { { downLeft[i], downRight[i] }, downSub[i] };
             }
 
             if (! delay.empty())
@@ -491,7 +482,7 @@ namespace reverseghast::dsp
             lastHz = hz;
         }
 
-        Stereo next (Stereo raw, Stereo post, float sub, float envelope, float subEnvelope,
+        Stems next (Stereo raw, Stereo post, float sub, float envelope, float subEnvelope,
                      DistortionLevels& levels) noexcept
         {
             updateCrossovers();
@@ -558,16 +549,16 @@ namespace reverseghast::dsp
             mainProtection.processSample (0, safe (main.left), leftLow, leftHigh);
             mainProtection.processSample (1, safe (main.right), rightLow, rightHigh);
             const auto volume = trim.getNextValue();
-            return { safe (((leftHigh + leftLow * (1.0f - overlap)) * compensation + foundation) * volume),
-                     safe (((rightHigh + rightLow * (1.0f - overlap)) * compensation + foundation) * volume) };
+            return { { (leftHigh + leftLow * (1.0f - overlap)) * compensation * volume,
+                       (rightHigh + rightLow * (1.0f - overlap)) * compensation * volume }, foundation * volume };
         }
 
         const double rate, nativeRate;
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         Inputs sanitized {};
-        Samples downLeft {}, downRight {};
-        std::array<float*, 2> downPointers { downLeft.data(), downRight.data() };
-        std::vector<Stereo> delay;
+        Samples downLeft {}, downRight {}, downSub {};
+        std::array<float*, 3> downPointers { downLeft.data(), downRight.data(), downSub.data() };
+        std::vector<Stems> delay;
         size_t delayIndex = 0;
         int control = 0;
         bool fresh = true;
@@ -606,20 +597,22 @@ namespace reverseghast::dsp
     {
         for (auto& lane : lanes)
             lane->reset();
-        std::fill (dryDelay.begin(), dryDelay.end(), std::array<float, 3> {});
+        std::fill (dryDelay.begin(), dryDelay.end(), std::array<float, 4> {});
         wet.setCurrentAndTargetValue (0.0f);
         active = pending = -1;
         dryIndex = 0;
         initial = true;
     }
 
+    float DistortionEngine::peakSafety (float sample) noexcept { return ceiling (sample); }
+
     void DistortionEngine::process (const Inputs& inputs, const Samples& master, int count, float* left,
-                                    float* right, const DistortionSettings& settings, DistortionLevels& levels) noexcept
+                                    float* right, const DistortionSettings& settings, DistortionLevels& levels, StemBlock* stems) noexcept
     {
         const auto choice = std::clamp (settings.oversampling, 0, static_cast<int> (lanes.size()) - 1);
         if (initial && count > 0)
             for (auto& sample : dryDelay)
-                sample[2] = master[0];
+                sample[3] = master[0];
         target (wet, settings.bypass ? 0.0f : 1.0f, initial);
         initial = false;
         const auto run = wet.getTargetValue() != 0.0f || wet.getCurrentValue() != 0.0f;
@@ -654,9 +647,10 @@ namespace reverseghast::dsp
 
         for (int i = 0; i < count; ++i)
         {
-            std::array<float, 3> dry { safe (inputs[postLeft][i] + inputs[sub][i]),
-                                       safe (inputs[postRight][i] + inputs[sub][i]), master[i] };
-            levels.input = std::max ({ levels.input, std::abs (dry[0]), std::abs (dry[1]) });
+            std::array<float, 4> dry { safe (inputs[postLeft][i]), safe (inputs[postRight][i]),
+                                       safe (inputs[sub][i]), master[i] };
+            levels.input = std::max ({ levels.input, std::abs (safe (dry[0] + dry[2])),
+                                       std::abs (safe (dry[1] + dry[2])) });
             if (! dryDelay.empty())
             {
                 std::swap (dry, dryDelay[static_cast<size_t> (dryIndex)]);
@@ -665,7 +659,7 @@ namespace reverseghast::dsp
             }
 
             const auto mix = wet.getNextValue();
-            auto out = Stereo { dry[0], dry[1] };
+            Stems out { { dry[0], dry[1] }, dry[2] };
             if (run)
             {
                 auto processed = primary[static_cast<size_t> (i)];
@@ -674,17 +668,21 @@ namespace reverseghast::dsp
                     if (warmup > 0 && --warmup == 0)
                         laneBlend.setTargetValue (1.0f);
                     const auto t = laneBlend.getNextValue();
-                    processed = { blend (processed.left, secondary[i].left, t),
-                                  blend (processed.right, secondary[i].right, t) };
+                    processed = { { blend (processed.main.left, secondary[i].main.left, t),
+                                    blend (processed.main.right, secondary[i].main.right, t) },
+                                  blend (processed.sub, secondary[i].sub, t) };
                 }
-                out = { blend (out.left, processed.left, mix), blend (out.right, processed.right, mix) };
+                out = { { blend (out.main.left, processed.main.left, mix),
+                          blend (out.main.right, processed.main.right, mix) }, blend (out.sub, processed.sub, mix) };
             }
-            if (right == nullptr)
-                left[i] = ceiling (0.5f * (out.left + out.right) * dry[2]);
+            if (stems != nullptr)
+                (*stems)[i] = { { out.main.left * dry[3], out.main.right * dry[3] }, out.sub * dry[3] };
+            else if (right == nullptr)
+                left[i] = ceiling ((0.5f * (out.main.left + out.main.right) + out.sub) * dry[3]);
             else
             {
-                left[i] = ceiling (out.left * dry[2]);
-                right[i] = ceiling (out.right * dry[2]);
+                left[i] = ceiling ((out.main.left + out.sub) * dry[3]);
+                right[i] = ceiling ((out.main.right + out.sub) * dry[3]);
             }
         }
 

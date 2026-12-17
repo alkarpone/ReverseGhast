@@ -3,8 +3,8 @@
 ReverseGhast is a monophonic MIDI reverse bass instrument for hardtechno,
 hardstyle and hard trance. It synthesizes the sound from two unison oscillators
 and a dedicated mono sub. The development editor exposes the voice, envelopes
-and resonant filter alongside the multiband distortion engine, output meter
-and live analysis displays.
+and resonant filter alongside the multiband distortion and loudness engines,
+with live spectrum and metering.
 
 ## Play
 
@@ -41,9 +41,9 @@ sound. **Protect** keeps the independent mono sub outside the distortion and
 gives you a main-bass overlap control. **Rebuild** cuts overlapping distorted
 lows more aggressively. **Off** runs the combined bass through the stages.
 
-The oversampling selector offers Off, 2x, 4x and 8x. The plugin reports
-65 samples of latency at every setting, including bypass. Output Trim sets
-the processed level. Gain Compensation compares average signal energy and
+The oversampling selector offers Off, 2x, 4x and 8x. The distortion stage
+contributes 65 samples of latency at every setting, including bypass.
+Output Trim sets the processed level. Gain Compensation compares average signal energy and
 holds its gain during the quiet part of the reverse envelope.
 
 The patch menu includes six Phase 03 sounds. Try a held MIDI note around
@@ -57,6 +57,45 @@ The patch menu includes six Phase 03 sounds. Try a held MIDI note around
 | Massive Sub | Rebuilt low end under polynomial mids |
 | Harmonic Grinder | Sine shaping into hard clipping with foldback highs |
 | Extreme Destruction | Foldback, asymmetry, rate reduction and global hard clipping |
+
+## Dynamics and loudness
+
+Open **Loudness** to select a module and, for EQ and multiband compression,
+a band. All ten modules start bypassed. For **Parametric EQ**, clear Global
+EQ Bypass and enable a band. Drag its response plot to set frequency and
+gain. Pass filters offer 12, 24, 36 and 48 dB/octave slopes. **Dynamic EQ**
+can boost or cut the bell and shelves from a separate band-limited peak or
+RMS detector. Its meter shows the current signed gain change in dB.
+
+The **Resonance Suppressor** waits for recurring spectral peaks and uses
+the playing pitch to protect the fundamental and early harmonics.
+**Multiband** offers parallel peak or RMS compression and per-band solo,
+mute and makeup. **Glue** provides broadband compression with a separate
+detector high-pass. In **Transient Shaper**, choose Reverse to use the
+instrument's envelope stages for buildup, peak and tail control.
+**Harmonic Exciter** adds a filtered, 2×-oversampled harmonic signal.
+**Stereo Imager** leaves the protected sub outside its width, balance and
+decorrelation processing.
+
+The protected sub rejoins before the **Clipper**, which oversamples at 4×.
+The **Limiter** reports sample-peak gain reduction. Its lookahead is
+adjustable from 0 to 10 ms inside a fixed 10 ms delay. The plugin reports
+616 samples at 44.1 kHz, 655 at 48 kHz, and 1,135 at 96 kHz. This includes
+distortion, exciter, clipper and limiter latency and stays fixed when
+automating lookahead, oversampling and bypass. Metering includes dBFS peak
+and RMS, crest factor, spectrum, mid/side, correlation and processing
+activity.
+
+Try a held MIDI note around 45 to compare the Phase 04 factory patches.
+
+| Patch | Processing |
+| --- | --- |
+| Warehouse Pressure | Low-mid bell, parallel multiband compression and glue |
+| Industrial Mass | Wavefolded mids, dynamic EQ, resonance control and asymmetric clipping |
+| Clean Heavy Reverse | Protected sub, a low shelf and reverse-stage transient shaping |
+| Dark Harmonics | Upward low-mid EQ, even-harmonic excitation and a dark high shelf |
+| Wide Destruction | Stereo unison, frequency-selective width and parallel hard clipping |
+| Controlled Overdrive | Soft drive, downward dynamic EQ, glue and a rounded clipping knee |
 
 ## Build and test
 
@@ -72,6 +111,7 @@ This example uses Visual Studio 2026 and a shared JUCE checkout at `A:/JUCE`.
 cmake -S . -B build -G "Visual Studio 18 2026" -A x64 -DREVERSEGHAST_JUCE_PATH=A:/JUCE
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
+.\build\Release\ReverseGhastTests.exe --phase04-benchmark
 ```
 
 On macOS, use Xcode and provide your local JUCE path.

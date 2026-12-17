@@ -24,9 +24,10 @@ namespace reverseghast
         {
             voice.prepare (sampleRate);
             distortion.prepare (sampleRate);
+            loudness.prepare (sampleRate, distortion.latency());
             currentSampleRate.store (static_cast<float> (sampleRate), std::memory_order_relaxed);
         }
-        setLatencySamples (prepared ? distortion.latency() : 0);
+        setLatencySamples (prepared ? distortion.latency() + loudness.latency() : 0);
         reset();
         currentTempo.store (120.0f, std::memory_order_relaxed);
     }
@@ -37,8 +38,10 @@ namespace reverseghast
         {
             voice.reset();
             distortion.reset();
+            loudness.reset();
         }
         meter.reset();
+        loudnessMeter.publish ({});
         compensation.store (0.0f, std::memory_order_relaxed);
         for (auto& level : bandPeaks)
             level.store (0.0f, std::memory_order_relaxed);
@@ -70,6 +73,7 @@ namespace reverseghast
 
         voice.configure (parameterReader.voiceSettings(), bpm);
         const auto settings = parameterReader.distortionSettings();
+        loudness.configure (parameterReader.loudnessSettings());
         auto* left = audio.getWritePointer (0);
         auto* right = audio.getNumChannels() > 1 ? audio.getWritePointer (1) : nullptr;
         auto cursor = 0;
@@ -82,7 +86,8 @@ namespace reverseghast
             if (count == 0)
                 return;
             auto* rightChunk = right != nullptr ? right + start : nullptr;
-            distortion.process (distortionInput, masterGain, count, left + start, rightChunk, settings, levels);
+            distortion.process (distortionInput, masterGain, count, nullptr, nullptr, settings, levels, &stems);
+            loudness.process (stems, timing, count, left + start, rightChunk);
             for (int i = start; i < start + count; ++i)
                 peak = std::max ({ peak, std::abs (left[i]), right != nullptr ? std::abs (right[i]) : 0.0f });
             start += count;
@@ -102,6 +107,7 @@ namespace reverseghast
                 distortionInput[Input::envelope][count] = frame.envelope;
                 distortionInput[Input::subEnvelope][count] = frame.subEnvelope;
                 masterGain[count] = frame.outputGain;
+                timing[count] = { frame.motion, frame.fundamental };
                 if (++count == Input::chunkSize)
                     flush();
             }
@@ -119,6 +125,7 @@ namespace reverseghast
         for (size_t i = 0; i < bandPeaks.size(); ++i)
             bandPeaks[i].store (levels.band[i], std::memory_order_relaxed);
         meter.pushOutputPeak (peak);
+        loudnessMeter.publish (loudness.levels());
         meter.setEnvelopeValue (voice.envelopeValue());
         waveform.push (audio);
     }

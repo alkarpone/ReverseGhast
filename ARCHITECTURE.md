@@ -4,13 +4,14 @@
 | --- | --- |
 | `CMakeLists.txt` | Owns the JUCE integration, instrument metadata, format targets and CTest registration. |
 | `Source/PluginProcessor.*` | Owns the instrument buses, parameter state, voice and output telemetry. Renders each audio span up to the next MIDI event, then dispatches the event at its sample offset. |
-| `Source/SynthParameters.*` | Defines 172 stable APVTS parameters and converts cached atomic values to voice and distortion settings. |
-| `Source/PluginEditor.*` | Provides the synthesis and distortion controls, envelope and transfer previews, crossover display, peak meters, waveform and spectrum. |
-| `Source/FactoryPatches.*` | Applies eleven complete parameter sets. Each starts from the same defaults and applies its own overrides. |
+| `Source/SynthParameters.*` | Defines 415 stable APVTS parameters and converts cached atomic values to voice, distortion and loudness settings. |
+| `Source/PluginEditor.*` | Provides synthesis, distortion and loudness controls, envelope, response and transfer previews, waveform, spectrum and dynamics meters. |
+| `Source/FactoryPatches.*` | Applies seventeen complete parameter sets. Each starts from the same defaults and applies its own overrides. |
 | `Source/DSP/DistortionEngine.*` | Owns pre/post tone shaping, matched crossover paths, distortion stages, sub protection, oversampling and output transport. |
+| `Source/DSP/LoudnessEngine.*` | Owns Phase 04 processing order, sub alignment, sample transport and output telemetry. |
 | `Source/DSP/DistortionAlgorithms.cpp` | Defines the stateless transfer functions used by the engine and editor. |
 | `Source/DSP/` | Contains the instrument DSP and reusable migrated processing, modulation and analysis components. |
-| `Tests/` | Covers the processor contract, migrated DSP and analysis, synthesis, timing, MIDI, automation, state and Phase 03 distortion. |
+| `Tests/` | Covers the processor contract, migrated DSP and analysis, synthesis, timing, MIDI, automation, state, distortion and loudness. |
 
 The shared CMake target is `ReverseGhast`. JUCE builds `ReverseGhast_VST3` and
 `ReverseGhast_Standalone` on Windows and macOS, and `ReverseGhast_AU` on
@@ -20,11 +21,23 @@ bundle ID is `com.alkarpone.reverseghast`. The AU uses the Music Device type.
 ## Synthesis and routing
 
 ```text
-Oscillator A + Oscillator B -> resonant filter -> main pre/post-envelope taps
-Sub oscillator              -> independent amplitude envelope -> mono sub tap
-Main + optional sub drive -> pre EQ -> LOW/MID/HIGH, each A -> B -> sum -> global drive
-                            -> post EQ -> main overlap attenuation -> add aligned protected sub
-                            -> distortion trim -> oversampling output -> master -> peak safety
+Oscillators A/B -> synth filter -> main pre/post-envelope taps
+Sub oscillator  -> independent envelope -> mono sub tap
+                            |
+                      Smart Distortion
+                      /              \
+ Master-scaled main stem          Master-scaled protected mono stem
+   EQ and dynamic EQ               |
+   Resonance Suppressor            |
+   Multiband Compressor           matching crossover all-pass
+   Transient Shaper                |
+   Glue Compressor                 |
+   Harmonic Exciter               matched exciter delay
+   Stereo Imager                   |
+                      \              /
+                      sub added once
+                            |
+                  4x Clipper -> Sample-Peak Limiter -> Stereo or Mono
 ```
 
 - `Oscillator` supports sine, triangle, saw, square, pulse and noise. It uses
@@ -87,26 +100,76 @@ they generate or filter.
 Off, 2x, 4x and 8x lanes are all prepared before playback. The oversampled
 lanes use JUCE equiripple half-band FIR filters around one processing graph.
 The engine pads every lane and the dry output to the same 65 base-rate
-samples. The host sees fixed latency and the master gain follows the same
+samples. The distortion stage contributes a fixed delay, and master gain follows the same
 delay. A ratio change warms the next lane for 40 ms and crossfades for 20 ms.
 Global bypass fades to a latency-matched direct voice. During that fade the
 direct and crossover paths have different phase responses, which can briefly
 colour the blend. The input safety check sanitizes invalid samples, internal
-levels are bounded, and the final sample-peak guard starts at 0.94 FS.
+levels are bounded. The legacy sample-peak guard starting at 0.94 FS is the
+limiter bypass transfer at the end of Phase 04.
 
 Gain compensation measures gated, paired average energy before and after the
 main processing chain. It holds its gain through low-envelope sections and
-limits the correction to the user-selected range. Manual distortion trim
-applies to the recombined wet output, then the delayed instrument master gain
-sets the final level. The rate reducer clocks its sample-and-hold in base-rate
+limits the correction to the user-selected range. Manual distortion trim and the delayed instrument master gain apply equally
+to the main and protected stems before the Phase 04 handoff. The rate reducer clocks its sample-and-hold in base-rate
 units. Its transfer preview shows the instantaneous drive curve.
+
+## Dynamics and loudness
+
+- The eight-band EQ shares Phase 03's JUCE coefficient designer. Frequency,
+  gain and Q ramp through stable designs on a 16-sample control interval,
+  and filter topology and routing changes crossfade. Pass slopes cascade
+  up to four biquads. The dynamic bell and shelves use a band-pass detector
+  in the selected stereo, Mid, Side, Left or Right domain. Downward gain
+  follows energy over threshold and upward gain adds bounded gain below
+  threshold with a quiet-input gate.
+- The resonance suppressor captures paired 2,048-sample blocks and pitch
+  ranges. An independent worker analyzes each channel using the reused
+  Hann-window FFT and selects up to three persistent peaks from local
+  spectral prominence. It protects the first three pitch-aligned harmonics,
+  and stable higher harmonics receive less attenuation. The callback
+  applies bounded, slewed bell cuts. Two fixed-capacity SPSC queues carry
+  input frames and results. The producer drops frames if the worker falls
+  behind, and stale cuts release. This also applies during accelerated
+  offline export, where attenuation can depend on worker scheduling. The
+  factory parameter sets remain fully serializable.
+- The multiband and glue compressors share a soft-knee gain computer
+  with independently smoothed detector and gain stages. Upward
+  compression is available on the multiband bands. The multiband sum and
+  its protected-sub copy use the same fourth-order Linkwitz–Riley
+  topology. It preserves magnitude when summed, with a matching all-pass
+  phase shift on the sub. Global bypass crossfades to direct, which changes
+  phase near the crossover during the transition. Solo and mute govern
+  the main bands. The separate sub remains in the output.
+- Reverse transient shaping uses delay-aligned synthesis envelope stages.
+  Excitation adds an even, odd or mixed filtered residual from the shared
+  saturation curves at 2×. The imager processes the main side signal
+  above its mono crossover using low/mid/high widths and bounded all-pass
+  decorrelation. Neutral balance and Mid/Side balance preserve the mono
+  fold. The Phase 03 **Off** protection mode includes the oscillator sub in
+  the main stem. With Phase 03 bypassed, the original dry sub takes the
+  protected path.
+- The clipper runs at 4× and offers a continuous soft knee, hard clipping
+  and asymmetric clipping with DC removal. Its dry path has the same
+  delay as the wet path. The output ceiling applies to the wet path before
+  the dry/wet blend. The peak limiter uses a fixed 10 ms audio delay,
+  adjustable detector lookahead and a sample ceiling backstop. At steady
+  settings, its active output respects the selected sample ceiling. Final
+  nonlinear stages can generate stereo intermodulation after the mono
+  sub has been added. The limiter reports sample-peak gain reduction.
+- Host latency is `175 + ceil(sampleRate * 0.010)` samples. The fixed 175
+  includes 65 from Phase 03 and 110 from the exciter and clipper. All bypass
+  paths preserve that latency. Base-rate sample-aligned voice timing enters
+  Phase 04 after a 65-sample delay. The synthesis and distortion order is
+  independent of final loudness transport.
 
 ## Parameters and real-time processing
 
 The `ReverseGhastState` XML root and JUCE binary XML format are unchanged.
 The original parameter IDs retain version hint 1. Phase 03 adds version-hint-2
-IDs. States created before Phase 03 obtain the new defaults with global
-distortion bypassed.
+IDs. Phase 04 appends version-hint-3 IDs. Earlier states restore the missing
+fields with the new modules bypassed and retain their original parameter
+values.
 The host can automate all parameters. Voice settings use actual units and
 cached raw parameter atomics rather than querying the state tree on the
 audio thread. Continuous pitch, phase, gain, width, velocity, filter and
@@ -123,4 +186,7 @@ without copying variable-length messages. It guards against denormals and
 nonfinite output. `MeteringData` publishes atomics and `SpectrumFifo` passes
 a mono output mix to one UI consumer. The FIFO storage is allocated once and
 stays fixed through host re-preparation. The display feeds the same stream to
-the waveform and `SpectrumAnalysis` FFT on the message thread.
+the waveform and `SpectrumAnalysis` FFT on the message thread. A separate
+atomic snapshot provides sample-peak and RMS levels, crest, Mid/Side levels,
+correlation, clipping activity and module gain changes. DSP storage and
+oversampling lanes are prepared before the callback.

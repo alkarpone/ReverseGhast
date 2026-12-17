@@ -70,6 +70,21 @@ namespace reverseghast::dsp
         enter (value > 0.0f ? Stage::release : Stage::idle);
     }
 
+    float ReverseEnvelope::motion() const noexcept
+    {
+        switch (stage)
+        {
+            case Stage::rise: return 0.5f + 0.5f * value;
+            case Stage::hold: return 1.0f;
+            case Stage::fade: return -static_cast<float> (progress);
+            case Stage::sustain: return -1.0f;
+            case Stage::release: return -value;
+            case Stage::idle:
+            case Stage::delay: return 0.0f;
+        }
+        return 0.0f;
+    }
+
     float ReverseEnvelope::next() noexcept
     {
         const auto targetSustain = sustain.getNextValue();

@@ -480,12 +480,18 @@ namespace
 
         const std::vector<Event> notes { { 0, juce::MidiMessage::noteOn (1, 45, 1.0f) } };
         const auto names = factoryPatchNames();
-        require (names.size() == 11, "Factory patches are missing");
+        require (names.size() == 17, "Factory patches are missing");
         Signal previous;
-        auto lowestPatchRms = 1.0, highestPatchRms = 0.0;
+        std::array<double, 2> lowestPatchRms { 1.0, 1.0 }, highestPatchRms {};
+        auto preLimiterPeak = 0.0f;
         for (int i = 0; i < names.size(); ++i)
         {
             loadFactoryPatch (processor.parameterState(), i);
+            // The async spectral path has its own wall-clock integration test.
+            const auto resonanceBypassed = ParameterReader (processor.parameterState()).read (Param::resBypass);
+            juce::MemoryBlock patchState;
+            processor.getStateInformation (patchState);
+            set (processor, Param::resBypass, 1);
             juce::MemoryBlock state;
             processor.getStateInformation (state);
             const auto original = render (processor, 48000.0, 16000, { 64, 107, 1111 }, notes)[0];
@@ -495,22 +501,38 @@ namespace
             previous = original;
             if (i >= 5)
             {
+                const auto group = i < 11 ? 0u : 1u;
                 double energy = 0.0;
                 for (auto sample : original)
                     energy += static_cast<double> (sample) * sample;
                 const auto average = std::sqrt (energy / original.size());
-                lowestPatchRms = std::min (lowestPatchRms, average);
-                highestPatchRms = std::max (highestPatchRms, average);
+                lowestPatchRms[group] = std::min (lowestPatchRms[group], average);
+                highestPatchRms[group] = std::max (highestPatchRms[group], average);
+                if (group == 1)
+                {
+                    const auto inputPeak = processor.loudnessLevels().limiterInputPeak;
+                    preLimiterPeak = std::max (preLimiterPeak, inputPeak);
+                    std::cout << names[i] << ": " << 20.0 * std::log10 (average)
+                              << " dBFS RMS, " << inputPeak << " FS into limiter\n";
+                }
             }
             set (processor, Param::voiceOutput, -60);
             set (processor, Param::oscAPhase, 137);
             processor.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
             const auto restored = render (processor, 48000.0, 16000, { 79, 512 }, notes)[0];
             require (restored == original, "Restored factory state did not reproduce its audio");
+            processor.setStateInformation (patchState.getData(), static_cast<int> (patchState.getSize()));
+            require (ParameterReader (processor.parameterState()).read (Param::resBypass) == resonanceBypassed,
+                     "Factory state did not restore the resonance suppressor");
         }
-        std::cout << "Phase 03 factory RMS spread on MIDI 45: "
-                  << 20.0 * std::log10 (highestPatchRms / lowestPatchRms) << " dB\n";
-        require (highestPatchRms < 2.0 * lowestPatchRms, "Distortion patches differ by more than 6 dB RMS.");
+        for (size_t group = 0; group < lowestPatchRms.size(); ++group)
+        {
+            const auto spread = 20.0 * std::log10 (highestPatchRms[group] / lowestPatchRms[group]);
+            std::cout << "Phase " << group + 3 << " factory RMS spread on MIDI 45: " << spread << " dB\n";
+            require (spread < 6.0, "Factory patches differ by more than 6 dB RMS.");
+        }
+        std::cout << "Phase 04 peak into limiter: " << preLimiterPeak << " FS\n";
+        require (preLimiterPeak < 0.85f, "Phase 04 patches leave too little headroom before the limiter.");
         juce::XmlElement legacy ("ReverseGhastState");
         juce::MemoryBlock state;
         juce::AudioProcessor::copyXmlToBinary (legacy, state);
@@ -518,6 +540,8 @@ namespace
         ParameterReader reader (processor.parameterState());
         require (reader.read (Param::oscALevel) == specFor (Param::oscALevel).initial,
                  "Legacy empty state did not restore synthesis defaults");
+        require (reader.loudnessSettings().eq.bypass && reader.loudnessSettings().limiter.bypass,
+                 "Legacy state activated new processing");
 
         setupSine (processor);
         set (processor, Param::oscAPhase, 45);
@@ -532,7 +556,7 @@ namespace
         processor.processBlock (audio, midi);
         require (std::abs (last - audio.getSample (0, 0)) < 0.02f && audio.getMagnitude (0, 128) > 0.05f,
                  "Master automation jumped to its target");
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 1 + (processor.getLatencySamples() + 240 + 127) / 128; ++i)
             processor.processBlock (audio, midi);
         require (audio.getMagnitude (0, 128) == 0.0f, "Smoothed master failed to reach mute");
 
@@ -584,7 +608,7 @@ namespace
             if (auto* tabbed = dynamic_cast<juce::TabbedComponent*> (child))
                 tabs = tabbed;
         require (tabs != nullptr, "Development editor failed to construct its tabs.");
-        tabs->setCurrentTabIndex (tabs->getNumTabs() - 1);
+        tabs->setCurrentTabIndex (tabs->getTabNames().indexOf ("Distortion"));
         auto* distortionTabs = dynamic_cast<juce::TabbedComponent*> (tabs->getCurrentContentComponent());
         require (distortionTabs != nullptr && distortionTabs->getNumTabs() == 8,
                  "Development editor failed to construct distortion controls.");
@@ -593,6 +617,16 @@ namespace
         for (int i = 0; i < distortionTabs->getNumTabs(); ++i)
         {
             distortionTabs->setCurrentTabIndex (i);
+            editor->paintEntireComponent (graphics, true);
+        }
+        tabs->setCurrentTabIndex (tabs->getTabNames().indexOf ("Loudness"));
+        auto* loudness = tabs->getCurrentContentComponent();
+        require (loudness != nullptr, "Loudness editor page is missing");
+        auto* modules = dynamic_cast<juce::ComboBox*> (loudness->getChildComponent (0));
+        require (modules != nullptr && modules->getNumItems() == 10, "Loudness module selector is incomplete");
+        for (auto i = 1; i <= 10; ++i)
+        {
+            modules->setSelectedId (i, juce::sendNotificationSync);
             editor->paintEntireComponent (graphics, true);
         }
     }

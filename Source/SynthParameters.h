@@ -2,6 +2,7 @@
 
 #include "DSP/SynthTypes.h"
 #include "DSP/DistortionEngine.h"
+#include "DSP/LoudnessSettings.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 
@@ -188,14 +189,25 @@ namespace reverseghast
         distPostHs,
         distPostHsHz,
         distPostHsGain,
+#define LP_NUM(N, ...) N,
+#define LP_TOGGLE(N, ...) N,
+#define LP_CHOICE(N, ...) N,
+#include "LoudnessParameterList.inc"
+#undef LP_NUM
+#undef LP_TOGGLE
+#undef LP_CHOICE
         count
     };
 
-    enum class ControlGroup { oscA, oscB, sub, amp, pitch, filter, voice, distortion, distLow, distMid, distHigh, distSub, distGlobal, distPre, distPost };
+    enum class ControlGroup { oscA, oscB, sub, amp, pitch, filter, voice, distortion, distLow, distMid, distHigh, distSub, distGlobal, distPre, distPost,
+        eq, eq1, eq2, eq3, eq4, eq5, eq6, eq7, eq8,
+        dyn1, dyn2, dyn3, dyn4, dyn5, dyn6, dyn7, dyn8,
+        resonance, multiband, mbL, mbM, mbH, transient, glue, exciter, imager, clipper, limiter };
     enum class ControlKind
     {
         number, wave, subWave, toggle, curve, time, division, filter, voice, priority, glide,
-        algorithm, oversampling, placement, subMode
+        algorithm, oversampling, placement, subMode, eqType, eqSlope, eqChannel,
+        direction, detection, resonanceMode, transientMode, harmonics, clipMode
     };
 
     struct ParamSpec
@@ -223,6 +235,9 @@ namespace reverseghast
         float read (Param) const noexcept;
         dsp::VoiceSettings voiceSettings() const noexcept;
         dsp::DistortionSettings distortionSettings() const noexcept;
+        dsp::LoudnessSettings loudnessSettings() const noexcept;
+        dsp::EqSettings eqSettings() const noexcept;
+        dsp::AdvancedClipSettings clipSettings() const noexcept;
 
     private:
         std::array<const std::atomic<float>*, parameterCount> raw {};

@@ -2,6 +2,7 @@
 
 #include "SynthParameters.h"
 #include "DSP/MeteringData.h"
+#include "DSP/LoudnessEngine.h"
 #include "DSP/MonoVoice.h"
 #include "DSP/SpectrumFifo.h"
 
@@ -39,6 +40,7 @@ namespace reverseghast
         juce::AudioProcessorValueTreeState& parameterState() noexcept { return parameters; }
         const dsp::MeteringData& metering() const noexcept { return meter; }
         dsp::SpectrumFifo& waveformData() noexcept { return waveform; }
+        dsp::LoudnessLevels loudnessLevels() const noexcept { return loudnessMeter.read(); }
         dsp::DistortionLevels distortionLevels() const noexcept;
         double analysisRate() const noexcept { return currentSampleRate.load (std::memory_order_relaxed); }
         double tempo() const noexcept { return currentTempo.load (std::memory_order_relaxed); }
@@ -48,6 +50,10 @@ namespace reverseghast
         ParameterReader parameterReader;
         dsp::MonoVoice voice;
         dsp::DistortionEngine distortion;
+        dsp::LoudnessEngine loudness;
+        dsp::LoudnessMeter loudnessMeter;
+        dsp::DistortionEngine::StemBlock stems {};
+        dsp::LoudnessEngine::TimingChunk timing {};
         dsp::DistortionEngine::Inputs distortionInput {};
         dsp::DistortionEngine::Samples masterGain {};
         dsp::MeteringData meter;

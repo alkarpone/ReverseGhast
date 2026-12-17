@@ -107,12 +107,35 @@ Pluginval 1.0.4 passed strictness 10, including editor lifecycle, automation
 and state restoration. Platform checks for macOS and audio-device playback
 in Standalone remain pending.
 
+## Phase 04 reuse
+
+`FilterPrimitives` extracts the allocation-free, double-precision JUCE
+coefficient designer from the Phase 03 tone stages. Parametric and
+dynamic EQ, resonance cuts and detectors share it. The original pre/post
+EQ stages and migrated moving filters retain their dedicated roles.
+Multiband compression reuses `ThreeBandCrossover` for the stereo main
+stem and a matching mono sub response. The stereo imager uses the
+mid/side approach of `TextureProcessor` with its own side crossover and
+bounded all-pass decorrelation.
+
+`HarmonicExciter` reuses `Waveshapers::tanhShape`. `AdvancedClipper` uses
+BassMutator's `Distortion::hardClip` and extends
+`ClipperProcessor::softClip` with a default-compatible adjustable knee.
+Both nonlinear stages use Phase 03's JUCE FIR oversampling and
+integer-latency dry-path alignment pattern. They process serially at their
+own ratios. The existing `SpectrumAnalysis` drives both the UI spectrum
+and the independent resonance consumer.
+
+The dynamic EQ detector and modulation, tracking and suppression,
+compressor, transient shaper, frequency-selective imaging and lookahead
+limiter are Phase 04 implementations. The PhaseScar directory is outside
+the build. Old parameter IDs and the XML root carry forward. The Phase 04
+fixed transport latency applies to earlier presets as well.
+
 ## Graphify
 
-The promoted graph includes Phase 02 at
-`8dfcb4c61dcd8af0c8407a92d4a1116768638db4` and matched checkout HEAD when
-Phase 03 began. Graphify showed 795 nodes, 1,165 edges and 38 communities.
-Pushes to the connected repository trigger indexing. Verify Phase 03 by
-comparing the promoted commit to its published SHA and looking up
-`DistortionEngine`, `distortionTransfer` and the processor and distortion
-test dependencies.
+At the start of Phase 04, the promoted Phase 03 graph and the checkout
+matched at `e8775eeb19178ea01c375415464be613be608e68`. Graphify reported
+1,068 nodes, 1,651 edges and 66 communities. The repository help confirms
+that a push triggers re-indexing. Phase 04 publication is pending user
+authorization.

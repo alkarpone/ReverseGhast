@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SynthTypes.h"
+#include "FilterPrimitives.h"
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <memory>
@@ -32,8 +33,6 @@ namespace reverseghast::dsp
         float input = 0.0f, output = 0.0f;
         bool solo = false, mute = false, bypass = false;
     };
-
-    enum class ToneFilter { highPass, lowPass, lowShelf, peak, highShelf };
 
     struct ToneSettings
     {
@@ -83,15 +82,18 @@ namespace reverseghast::dsp
 
         using Inputs = std::array<std::array<float, chunkSize>, numInputs>;
         using Samples = std::array<float, chunkSize>;
+        struct Stems { Stereo main; float sub = 0.0f; };
+        using StemBlock = std::array<Stems, chunkSize>;
+        static float peakSafety (float) noexcept;
         // Main is stereo internally even for a mono host. Master gain follows the transport delay.
         void process (const Inputs&, const Samples& master, int count,
-                      float* left, float* right, const DistortionSettings&, DistortionLevels&) noexcept;
+                      float* left, float* right, const DistortionSettings&, DistortionLevels&, StemBlock* stems = nullptr) noexcept;
 
     private:
         class Lane;
         std::array<std::unique_ptr<Lane>, 4> lanes;
-        std::array<Stereo, chunkSize> primary {}, secondary {};
-        std::vector<std::array<float, 3>> dryDelay;
+        StemBlock primary {}, secondary {};
+        std::vector<std::array<float, 4>> dryDelay;
         juce::SmoothedValue<float> wet, laneBlend;
         int latencySamples = 0, dryIndex = 0, active = -1, pending = -1, warmup = 0;
         double rate = 48000.0;

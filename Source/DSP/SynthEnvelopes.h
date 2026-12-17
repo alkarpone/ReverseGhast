@@ -15,6 +15,7 @@ namespace reverseghast::dsp
         void release() noexcept;
         float next() noexcept;
         float current() const noexcept { return value; }
+        float motion() const noexcept;
         bool isIdle() const noexcept { return stage == Stage::idle; }
 
         static constexpr double minimumRampSeconds = 0.002;

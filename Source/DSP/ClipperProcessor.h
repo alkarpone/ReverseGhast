@@ -14,7 +14,7 @@ namespace reverseghast::dsp
             float inputDb = 0.0f, outputDb = 0.0f, mixPercent = 100.0f, thresholdDb = 0.0f;
         };
 
-        static double softClip (double sample, double ceiling) noexcept;
+        static double softClip (double sample, double ceiling, double kneeFraction = 0.5) noexcept;
         void prepare (const juce::dsp::ProcessSpec&);
         void reset() noexcept;
         void setParameters (const Settings&) noexcept;

@@ -2,19 +2,20 @@
 
 namespace reverseghast::dsp
 {
-    double ClipperProcessor::softClip (double sample, double ceiling) noexcept
+    double ClipperProcessor::softClip (double sample, double ceiling, double kneeFraction) noexcept
     {
         if (! std::isfinite (sample))
             return 0.0;
 
         ceiling = juce::jlimit (0.000001, 1.0, ceiling);
-        const auto knee = ceiling * 0.5;
+        const auto knee = ceiling * std::clamp (kneeFraction, 0.001, 0.999);
+        const auto span = ceiling - knee;
         const auto magnitude = std::abs (sample);
         if (magnitude <= knee)
             return sample;
 
         // Unity slope at the knee and a smooth asymptote at +/-ceiling.
-        return std::copysign (knee + knee * std::tanh ((magnitude - knee) / knee), sample);
+        return std::copysign (knee + span * std::tanh ((magnitude - knee) / span), sample);
     }
 
     void ClipperProcessor::prepare (const juce::dsp::ProcessSpec& spec)

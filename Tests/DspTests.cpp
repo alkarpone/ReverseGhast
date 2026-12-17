@@ -263,18 +263,27 @@ namespace
     }
 }
 
-int main()
+void testLoudness();
+void benchmarkLoudness();
+
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI initialiseJuce;
     try
     {
+        if (argc > 1 && juce::String (argv[1]) == "--phase04-benchmark")
+        {
+            benchmarkLoudness();
+            return 0;
+        }
         testPhaser();
         testClipper();
         testAnalysis();
         testInstrument();
         testSynthesis();
         testDistortion();
-        std::cout << "DSP, analysis, synthesis and distortion checks passed.\n";
+        testLoudness();
+        std::cout << "DSP, analysis, synthesis, distortion and loudness checks passed.\n";
         return 0;
     }
     catch (const std::exception& error)

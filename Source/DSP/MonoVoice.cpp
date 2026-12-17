@@ -222,7 +222,8 @@ namespace reverseghast::dsp
         const auto mainEnvelope = amplitude.next();
         const auto subEnvelope = subAmplitude.next();
         const auto velocityGain = 1.0f - velocitySensitivity.getNextValue() * (1.0f - velocity.getNextValue());
-        const auto a = oscA.next (note + pitch * depthA.getNextValue());
+        const auto pitchA = note + pitch * depthA.getNextValue();
+        const auto a = oscA.next (pitchA);
         const auto b = oscB.next (note + pitch * depthB.getNextValue());
         auto main = filter.next ({ a.left + b.left, a.right + b.right }, note, mainEnvelope);
         const Stereo preEnvelope { finiteSample (main.left * velocityGain), finiteSample (main.right * velocityGain) };
@@ -242,7 +243,8 @@ namespace reverseghast::dsp
         const auto blend = shapeCurve (Curve::smooth, transition.getCurrentValue());
         transition.getNextValue();
         lastFrame = { { main.left + correction.main.left * blend, main.right + correction.main.right * blend },
-                      low + correction.sub * blend, master.getNextValue(), preEnvelope, mainEnvelope, subEnvelope };
+                      low + correction.sub * blend, master.getNextValue(), preEnvelope, mainEnvelope, subEnvelope, amplitude.motion(),
+                      amplitude.isIdle() ? 0.0f : 440.0f * std::exp2 ((pitchA + settings.oscillatorA.tuning - 69.0f) / 12.0f) };
         return lastFrame;
     }
 }

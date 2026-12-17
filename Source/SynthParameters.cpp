@@ -193,6 +193,13 @@ namespace reverseghast
             { Group::distPost, "dist_post_hs", "High Shelf Enable", Kind::toggle, 0.0f },
             { Group::distPost, "dist_post_hs_hz", "High Shelf Frequency", Kind::number, 3500.0f, "Hz", 500.0f, 14000.0f, 0.1f, 3500.0f },
             { Group::distPost, "dist_post_hs_gain", "High Shelf Gain", Kind::number, 0.0f, "dB", -18.0f, 18.0f, 0.1f, 0.0f },
+#define LP_NUM(N, G, ID, NAME, D, U, L, H, S, C) { Group::G, ID, NAME, Kind::number, D, U, L, H, S, C },
+#define LP_TOGGLE(N, G, ID, NAME, D) { Group::G, ID, NAME, Kind::toggle, D },
+#define LP_CHOICE(N, G, ID, NAME, K, D) { Group::G, ID, NAME, Kind::K, D },
+#include "LoudnessParameterList.inc"
+#undef LP_NUM
+#undef LP_TOGGLE
+#undef LP_CHOICE
         };
         static_assert (std::size (specs) == parameterCount);
     }
@@ -221,6 +228,34 @@ namespace reverseghast
             case Group::distGlobal: return "Global Drive";
             case Group::distPre: return "Pre EQ";
             case Group::distPost: return "Post EQ";
+            case Group::eq: return "Parametric EQ";
+            case Group::eq1: return "EQ Band 1";
+            case Group::eq2: return "EQ Band 2";
+            case Group::eq3: return "EQ Band 3";
+            case Group::eq4: return "EQ Band 4";
+            case Group::eq5: return "EQ Band 5";
+            case Group::eq6: return "EQ Band 6";
+            case Group::eq7: return "EQ Band 7";
+            case Group::eq8: return "EQ Band 8";
+            case Group::dyn1: return "Dynamic EQ Band 1";
+            case Group::dyn2: return "Dynamic EQ Band 2";
+            case Group::dyn3: return "Dynamic EQ Band 3";
+            case Group::dyn4: return "Dynamic EQ Band 4";
+            case Group::dyn5: return "Dynamic EQ Band 5";
+            case Group::dyn6: return "Dynamic EQ Band 6";
+            case Group::dyn7: return "Dynamic EQ Band 7";
+            case Group::dyn8: return "Dynamic EQ Band 8";
+            case Group::resonance: return "Resonance Suppressor";
+            case Group::multiband: return "Multiband Compressor";
+            case Group::mbL: return "Multiband Low";
+            case Group::mbM: return "Multiband Mid";
+            case Group::mbH: return "Multiband High";
+            case Group::transient: return "Transient Shaper";
+            case Group::glue: return "Glue Compressor";
+            case Group::exciter: return "Harmonic Exciter";
+            case Group::imager: return "Stereo Imager";
+            case Group::clipper: return "Clipper";
+            case Group::limiter: return "Limiter";
         }
         return "";
     }
@@ -245,6 +280,15 @@ namespace reverseghast
             case Kind::oversampling: return { "Off", "2x", "4x", "8x" };
             case Kind::placement: return { "Post Envelope", "Pre Envelope" };
             case Kind::subMode: return { "Off", "Protect", "Rebuild" };
+            case Kind::eqType: return { "Bell", "Low Shelf", "High Shelf", "Low-pass", "High-pass", "Notch", "Band-pass" };
+            case Kind::eqSlope: return { "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" };
+            case Kind::eqChannel: return { "Stereo", "Mid", "Side", "Left", "Right" };
+            case Kind::direction: return { "Downward", "Upward" };
+            case Kind::detection: return { "Peak", "RMS" };
+            case Kind::resonanceMode: return { "Smooth", "Balanced", "Surgical" };
+            case Kind::transientMode: return { "Standard", "Reverse" };
+            case Kind::harmonics: return { "Even", "Odd", "Mixed" };
+            case Kind::clipMode: return { "Hard", "Soft", "Asymmetric" };
             case Kind::toggle:
             case Kind::number:   break;
         }
@@ -256,7 +300,7 @@ namespace reverseghast
         juce::AudioProcessorValueTreeState::ParameterLayout layout;
         for (const auto& spec : specs)
         {
-            const juce::ParameterID id { spec.id, spec.group >= Group::distortion ? 2 : 1 };
+            const juce::ParameterID id { spec.id, spec.group >= Group::eq ? 3 : (spec.group >= Group::distortion ? 2 : 1) };
             const auto name = juce::String (groupName (spec.group)) + " " + spec.label;
             if (spec.kind == Kind::number)
             {

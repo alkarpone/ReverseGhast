@@ -89,6 +89,55 @@ namespace reverseghast
                 { P::distHighAMix, 68 }, { P::distGlobalAlgorithm, mode (A::hard) }, { P::distGlobalBypass, 0 },
                 { P::distGlobalDrive, 9 }, { P::distGlobalMix, 35 }, { P::distAuto, 1 }, { P::distMax, 3 },
                 { P::distTrim, -5 }, { P::ampRise, 165 }
+            } },
+            { "Warehouse Pressure", {
+                { P::distBypass, 0 }, { P::distOversampling, 1 }, { P::distSubMode, 1 },
+                { P::distMidAAlgorithm, mode (A::tape) }, { P::distMidABypass, 0 }, { P::distMidADrive, 9 },
+                { P::eqBypass, 0 }, { P::eq3Enable, 1 }, { P::eq3Gain, 2.5f },
+                { P::mbBypass, 0 }, { P::mbLBypass, 1 }, { P::mbMThreshold, -24 }, { P::mbMMix, 65 },
+                { P::glBypass, 0 }, { P::glThreshold, -21 }, { P::glMix, 58 }, { P::glMakeup, 2 },
+                { P::liBypass, 0 }, { P::liCeiling, -1.5f }, { P::voiceOutput, -10 }
+            } },
+            { "Industrial Mass", {
+                { P::oscAWave, 4 }, { P::oscBWave, 5 }, { P::oscBLevel, 16 }, { P::filterCutoff, 1700 },
+                { P::distBypass, 0 }, { P::distOversampling, 2 }, { P::distSubMode, 2 },
+                { P::distMidAAlgorithm, mode (A::wavefold) }, { P::distMidABypass, 0 }, { P::distMidADrive, 13 },
+                { P::eqBypass, 0 }, { P::eq4Enable, 1 }, { P::eq4Dynamic, 1 }, { P::eq4Threshold, -30 },
+                { P::resBypass, 0 }, { P::resAmount, 34 }, { P::resMax, 4 },
+                { P::clBypass, 0 }, { P::clMode, 2 }, { P::clInput, 5 }, { P::clThreshold, -9 },
+                { P::liBypass, 0 }, { P::voiceOutput, -14 }
+            } },
+            { "Clean Heavy Reverse", {
+                { P::oscAWave, 1 }, { P::oscBLevel, 15 }, { P::subLevel, 52 }, { P::ampRise, 225 },
+                { P::eqBypass, 0 }, { P::eq2Enable, 1 }, { P::eq2Type, 1 }, { P::eq2Gain, 2 },
+                { P::trBypass, 0 }, { P::trMode, 1 }, { P::trAttack, 38 }, { P::trSustain, -22 },
+                { P::trSensitivity, 65 }, { P::imBypass, 0 }, { P::imMono, 155 },
+                { P::liBypass, 0 }, { P::liCeiling, -1.5f }, { P::voiceOutput, -9 }
+            } },
+            { "Dark Harmonics", {
+                { P::oscAWave, 3 }, { P::oscBWave, 1 }, { P::filterCutoff, 950 }, { P::ampRise, 245 },
+                { P::eqBypass, 0 }, { P::eq6Enable, 1 }, { P::eq6Type, 2 }, { P::eq6Gain, -6.5f },
+                { P::eq3Enable, 1 }, { P::eq3Dynamic, 1 }, { P::eq3Direction, 1 }, { P::eq3Range, 3.5f },
+                { P::exBypass, 0 }, { P::exCharacter, 0 }, { P::exLow, 270 }, { P::exHigh, 2100 },
+                { P::exDrive, 15 }, { P::exAmount, 49 }, { P::exTone, 2900 },
+                { P::glBypass, 0 }, { P::glMix, 32 }, { P::liBypass, 0 }, { P::voiceOutput, -10 }
+            } },
+            { "Wide Destruction", {
+                { P::oscAVoices, 5 }, { P::oscADetune, 15 }, { P::oscASpread, 74 }, { P::filterCutoff, 2900 },
+                { P::distBypass, 0 }, { P::distOversampling, 2 }, { P::distSubMode, 1 },
+                { P::distMidAAlgorithm, mode (A::tube) }, { P::distMidABypass, 0 }, { P::distMidADrive, 10 },
+                { P::imBypass, 0 }, { P::imMono, 160 }, { P::imMid, 122 }, { P::imHigh, 142 }, { P::imDecor, 23 },
+                { P::clBypass, 0 }, { P::clMode, 0 }, { P::clThreshold, -8 }, { P::clMix, 78 },
+                { P::liBypass, 0 }, { P::voiceOutput, -6 }
+            } },
+            { "Controlled Overdrive", {
+                { P::distBypass, 0 }, { P::distOversampling, 1 }, { P::distSubMode, 1 },
+                { P::distMidAAlgorithm, mode (A::soft) }, { P::distMidABypass, 0 }, { P::distMidADrive, 11 },
+                { P::eqBypass, 0 }, { P::eq4Enable, 1 }, { P::eq4Dynamic, 1 }, { P::eq4Threshold, -27 },
+                { P::eq4Range, 4 }, { P::glBypass, 0 }, { P::glThreshold, -23 }, { P::glMix, 56 },
+                { P::trBypass, 0 }, { P::trAttack, 15 }, { P::trSustain, 25 },
+                { P::clBypass, 0 }, { P::clCurve, 65 }, { P::clThreshold, -8 }, { P::clInput, 4 },
+                { P::liBypass, 0 }, { P::liAhead, 5 }, { P::voiceOutput, -13 }
             } }
         };
     }
