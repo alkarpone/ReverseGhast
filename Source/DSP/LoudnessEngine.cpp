@@ -75,7 +75,8 @@ namespace reverseghast::dsp
     }
 
     void LoudnessEngine::process (const DistortionEngine::StemBlock& input, const TimingChunk& info,
-                                  int count, float* left, float* right) noexcept
+                                  int count, float* left, float* right, KickBassEngine* kick,
+                                  const KickBassEngine::Chunk* kickInput) noexcept
     {
         DistortionEngine::Samples sub {};
         for (int i = 0; i < count; ++i)
@@ -96,10 +97,19 @@ namespace reverseghast::dsp
         }
 
         exciter.process (samples, count, settings.exciter);
-        for (int i = 0; i < count; ++i)
+        if (kick != nullptr && kickInput != nullptr && kick->needsOutput())
         {
-            const auto main = imager.next (samples[i]);
-            samples[i] = { main.left + sub[i], main.right + sub[i] };
+            for (int i = 0; i < count; ++i)
+                samples[i] = imager.next (samples[i]);
+            kick->process (samples, sub, *kickInput, count);
+        }
+        else
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                const auto main = imager.next (samples[i]);
+                samples[i] = { main.left + sub[i], main.right + sub[i] };
+            }
         }
 
         clipper.process (samples, count, settings.clip);

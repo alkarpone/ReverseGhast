@@ -24,6 +24,7 @@ namespace reverseghast::dsp
         pressOrder = 0;
         activeNote = voiceChannel = -1;
         hasPreviousPitch = configured = needsBridge = false;
+        rhythmic = rhythmStarted = false;
         oscA.reset();
         oscB.reset();
         sub.reset();
@@ -123,6 +124,7 @@ namespace reverseghast::dsp
             velocity.setCurrentAndTargetValue (note.velocity);
 
         const auto nextPitch = static_cast<float> (activeNote % keysPerChannel);
+        midiHz = 440.0f * std::exp2 ((nextPitch - 69.0f) / 12.0f);
         const auto gliding = hasPreviousPitch && (settings.glideMode == GlideMode::always
                              || (settings.glideMode == GlideMode::legato && overlapping))
                              && settings.glideMs > 0.0f;
@@ -142,7 +144,7 @@ namespace reverseghast::dsp
         }
         hasPreviousPitch = true;
 
-        if (! settings.legato || ! overlapping)
+        if (! rhythmic && (! settings.legato || ! overlapping))
         {
             oscA.retrigger (overlapping);
             oscB.retrigger (overlapping);
@@ -162,7 +164,7 @@ namespace reverseghast::dsp
     void MonoVoice::noteOn (int index, float noteVelocity) noexcept
     {
         auto& note = held[static_cast<size_t> (index)];
-        note.count = std::min (note.count + 1u, 65535u);
+        note.count = rhythmic ? 1u : std::min (note.count + 1u, 65535u);
         note.order = ++pressOrder;
         note.velocity = noteVelocity;
         const auto selected = chooseNote();
@@ -213,6 +215,44 @@ namespace reverseghast::dsp
             default:
                 break;
         }
+    }
+
+    void MonoVoice::setRhythmic (bool useRhythm) noexcept
+    {
+        if (rhythmic == useRhythm)
+            return;
+        rhythmic = useRhythm;
+        rhythmStarted = false;
+        if (rhythmic)
+            pauseRhythm (false);
+        else if (activeNote >= 0)
+            triggerRhythm();
+    }
+
+    void MonoVoice::pauseRhythm (bool clearNotes) noexcept
+    {
+        if (clearNotes)
+        {
+            held.fill ({});
+            activeNote = voiceChannel = -1;
+        }
+        amplitude.release();
+        subAmplitude.release();
+        rhythmStarted = false;
+    }
+
+    void MonoVoice::triggerRhythm() noexcept
+    {
+        if (activeNote < 0)
+            return;
+        const auto overlapping = rhythmStarted && ! amplitude.isIdle();
+        oscA.retrigger (overlapping);
+        oscB.retrigger (overlapping);
+        sub.retrigger (overlapping);
+        amplitude.trigger();
+        subAmplitude.trigger();
+        pitchEnvelope.trigger();
+        needsBridge = rhythmStarted = true;
     }
 
     VoiceFrame MonoVoice::next() noexcept

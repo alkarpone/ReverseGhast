@@ -17,6 +17,7 @@ namespace reverseghast
         void releaseResources() override {}
         void reset() override;
         bool isBusesLayoutSupported (const BusesLayout&) const override;
+        juce::VST3ClientExtensions* getVST3ClientExtensions() override { return &vst3Extensions; }
         using AudioProcessor::processBlock;
         void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
@@ -44,13 +45,20 @@ namespace reverseghast
         dsp::DistortionLevels distortionLevels() const noexcept;
         double analysisRate() const noexcept { return currentSampleRate.load (std::memory_order_relaxed); }
         double tempo() const noexcept { return currentTempo.load (std::memory_order_relaxed); }
+        dsp::KickBassEngine& kickBass() noexcept { return kick; }
 
     private:
+        struct Vst3Extensions final : juce::VST3ClientExtensions
+        {
+            bool getPluginHasMainInput() const override { return false; }
+        } vst3Extensions;
         juce::AudioProcessorValueTreeState parameters;
         ParameterReader parameterReader;
         dsp::MonoVoice voice;
         dsp::DistortionEngine distortion;
         dsp::LoudnessEngine loudness;
+        dsp::KickBassEngine kick;
+        dsp::KickBassEngine::Chunk kickInput {};
         dsp::LoudnessMeter loudnessMeter;
         dsp::DistortionEngine::StemBlock stems {};
         dsp::LoudnessEngine::TimingChunk timing {};
@@ -62,7 +70,7 @@ namespace reverseghast
         std::array<std::atomic<float>, 3> bandPeaks {};
         std::atomic<float> currentSampleRate { 48000.0f };
         std::atomic<float> currentTempo { 120.0f };
-        bool prepared = false;
+        bool prepared = false, hostWasPlaying = false, pendingKickMidi = false;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
     };
 }

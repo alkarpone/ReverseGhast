@@ -24,6 +24,10 @@ namespace reverseghast::dsp
         void reset() noexcept;
         void configure (const VoiceSettings&, double bpm) noexcept;
         void handleMidi (const std::uint8_t* bytes, int size) noexcept;
+        void setRhythmic (bool) noexcept;
+        void pauseRhythm (bool clearNotes) noexcept;
+        void triggerRhythm() noexcept;
+        float midiFundamental() const noexcept { return activeNote >= 0 ? midiHz : 0.0f; }
         VoiceFrame next() noexcept;
         float envelopeValue() const noexcept { return amplitude.current(); }
 
@@ -48,6 +52,7 @@ namespace reverseghast::dsp
         int activeNote = -1, voiceChannel = -1;
         bool hasPreviousPitch = false, configured = false;
         double rate = 44100.0;
+        float midiHz = 0.0f;
         VoiceSettings settings;
 
         Oscillator oscA { 0x92e6a51du }, oscB { 0x561d03f9u }, sub { 0x1b8c2f07u };
@@ -57,6 +62,6 @@ namespace reverseghast::dsp
         juce::SmoothedValue<float> notePitch, velocity, velocitySensitivity, master;
         juce::SmoothedValue<float> pitchAmount, depthA, depthB, depthSub, transition;
         VoiceFrame lastFrame, correction;
-        bool needsBridge = false;
+        bool needsBridge = false, rhythmic = false, rhythmStarted = false;
     };
 }

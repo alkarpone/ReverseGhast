@@ -73,11 +73,11 @@ the playing pitch to protect the fundamental and early harmonics.
 mute and makeup. **Glue** provides broadband compression with a separate
 detector high-pass. In **Transient Shaper**, choose Reverse to use the
 instrument's envelope stages for buildup, peak and tail control.
-**Harmonic Exciter** adds a filtered, 2×-oversampled harmonic signal.
+**Harmonic Exciter** adds a filtered, 2Ã—-oversampled harmonic signal.
 **Stereo Imager** leaves the protected sub outside its width, balance and
 decorrelation processing.
 
-The protected sub rejoins before the **Clipper**, which oversamples at 4×.
+The protected sub rejoins before the **Clipper**, which oversamples at 4Ã—.
 The **Limiter** reports sample-peak gain reduction. Its lookahead is
 adjustable from 0 to 10 ms inside a fixed 10 ms delay. The plugin reports
 616 samples at 44.1 kHz, 655 at 48 kHz, and 1,135 at 96 kHz. This includes
@@ -97,6 +97,59 @@ Try a held MIDI note around 45 to compare the Phase 04 factory patches.
 | Wide Destruction | Stereo unison, frequency-selective width and parallel hard clipping |
 | Controlled Overdrive | Soft drive, downward dynamic EQ, glue and a rounded clipping knee |
 
+## Kick and bass integration
+
+Open **Kick & Bass** for detection, rhythm, ducking, preview and analysis.
+In a DAW that exposes auxiliary inputs on instruments, enable **Kick
+Sidechain** and route a kick to it. It accepts mono or stereo. Input Gain
+sets the detector and analysis level. The external kick stays on the
+analysis and control path.
+
+Choose **External**, **Host Grid**, **MIDI Note** or **Internal Preview**
+as the ducking trigger. **Bass Timing** controls the reverse note envelope
+independently. In **Host-synchronized**, hold a MIDI note to set the bass
+pitch and let the DAW grid trigger the buildup. Groove shifts the grid in
+fractions of a quarter-note beat. Swing delays every second selected grid
+division. Without usable PPQ and BPM, host-synchronized bass plays from MIDI.
+
+Clear **Volume Shaper Bypass** to set ducking depth, offset, attack, hold,
+recovery and end fade. BPM mode expresses each time as a percentage of one
+quarter note. Choose **Custom** and drag the four points in **Custom
+Recovery**. **Adaptive Ducking** blends toward a recovery that waits for the
+kick tail within the configured minimum and maximum. To retain higher
+harmonics, use **Low Band Only** in multiband or **Protected Sub** as the
+Volume Shaper target. The protected-sub target requires a separate sub
+stem. With distortion active and sub protection Off, the sub is part of
+the main stem.
+
+Enable **Analysis** for the waveform overlay, levels, MIDI bass pitch,
+estimated kick fundamental and spectrum overlap. **Measure phase** captures
+an overlapping kick and bass window filtered by the Phase settings. It
+tests short increases in bass delay and both polarities. **Apply
+suggestion** makes a one-time adjustment if the existing delay and polarity
+still match the capture. Results apply to that capture and can vary with
+the kick, bass pitch and envelope. Spectral ducking is separately bypassable
+and limits its cuts to the selected frequency range and attenuation.
+
+Preview starts Off. Choose **Audible**, **Detector only** or **Audible +
+Detector**, then let Grid or MIDI play the kick or click **Audition**.
+You can synthesize the kick or import a mono or stereo WAV/AIFF up to 30
+seconds. The sample references its original path. If that path becomes
+unavailable, sample preview is silent and the editor shows the missing file.
+
+The six factory test sounds use their own synthesized kicks. Play MIDI
+note 45 to hear their settings, or change Preview Trigger to Host Grid
+to hear a held bass note against a repeating kick.
+
+| Patch | Ducking setup |
+| --- | --- |
+| Classic Offbeat Reverse | Beat-scaled fixed ducking |
+| Tight Hardstyle | Short ducking with a custom recovery curve |
+| Adaptive Warehouse | Fixed and detector-tail recovery blend |
+| Sub Only Ducking | Detector-only preview and protected-sub ducking |
+| Industrial Kick and Bass | Low and mid ducking under distorted bass |
+| Long Tail Reverse | Fixed ducking with longer hold and recovery |
+
 ## Build and test
 
 Use CMake 3.22 or newer and a shared [JUCE 8.0.14](https://github.com/juce-framework/JUCE/tree/8.0.14)
@@ -112,6 +165,7 @@ cmake -S . -B build -G "Visual Studio 18 2026" -A x64 -DREVERSEGHAST_JUCE_PATH=A
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 .\build\Release\ReverseGhastTests.exe --phase04-benchmark
+.\build\Release\ReverseGhastTests.exe --phase05-benchmark
 ```
 
 On macOS, use Xcode and provide your local JUCE path.

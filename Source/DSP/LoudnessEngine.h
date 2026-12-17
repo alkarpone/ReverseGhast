@@ -4,6 +4,7 @@
 #include "LoudnessOutput.h"
 #include "ParametricEq.h"
 #include "ResonanceSuppressor.h"
+#include "KickBassEngine.h"
 
 namespace reverseghast::dsp
 {
@@ -34,8 +35,10 @@ namespace reverseghast::dsp
         void prepare (double, int upstreamLatency);
         void reset() noexcept;
         int latency() const noexcept;
+        int preClipperLatency() const noexcept { return exciter.latency(); }
         void configure (const LoudnessSettings&) noexcept;
-        void process (const DistortionEngine::StemBlock&, const TimingChunk&, int count, float* left, float* right) noexcept;
+        void process (const DistortionEngine::StemBlock&, const TimingChunk&, int count, float* left, float* right,
+                      KickBassEngine* = nullptr, const KickBassEngine::Chunk* = nullptr) noexcept;
         LoudnessLevels levels() const noexcept;
 
     private:

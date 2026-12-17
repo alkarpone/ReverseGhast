@@ -138,6 +138,42 @@ namespace reverseghast
                 { P::trBypass, 0 }, { P::trAttack, 15 }, { P::trSustain, 25 },
                 { P::clBypass, 0 }, { P::clCurve, 65 }, { P::clThreshold, -8 }, { P::clInput, 4 },
                 { P::liBypass, 0 }, { P::liAhead, 5 }, { P::voiceOutput, -13 }
+            } },
+            { "Classic Offbeat Reverse", {
+                { P::kTrigger, 3 }, { P::kRoute, 3 }, { P::kPreviewTrigger, 1 },
+                { P::kBypass, 0 }, { P::kTime, 1 }, { P::kAttack, 1 }, { P::kHold, 9 }, { P::kRecovery, 33 },
+                { P::kFade, 2 }, { P::ampDelay, 85 }, { P::ampRise, 190 }, { P::kLevel, -19 }
+            } },
+            { "Tight Hardstyle", {
+                { P::kTrigger, 3 }, { P::kRoute, 3 }, { P::kPreviewTrigger, 1 }, { P::kPitchDecay, 19 },
+                { P::kEndHz, 53 }, { P::kAmpDecay, 90 }, { P::kClick, 43 }, { P::kLevel, -17 },
+                { P::kBypass, 0 }, { P::kHold, 22 }, { P::kRecovery, 108 }, { P::kCurve, 4 },
+                { P::distBypass, 0 }, { P::distMidABypass, 0 }, { P::distMidADrive, 8 }
+            } },
+            { "Adaptive Warehouse", {
+                { P::kTrigger, 3 }, { P::kRoute, 3 }, { P::kPreviewTrigger, 1 }, { P::kEndHz, 44 }, { P::kAmpDecay, 235 },
+                { P::kBypass, 0 }, { P::kHold, 35 }, { P::kRecovery, 145 }, { P::kAdaptive, 1 },
+                { P::kAdaptAmt, 82 }, { P::kAdaptMin, 70 }, { P::kAdaptMax, 355 }, { P::kTail, -36 },
+                { P::filterCutoff, 1400 }, { P::kLevel, -13 }
+            } },
+            { "Sub Only Ducking", {
+                { P::kTrigger, 3 }, { P::kRoute, 2 }, { P::kPreviewTrigger, 1 }, { P::kBypass, 0 },
+                { P::kTarget, 2 }, { P::kDepth, 95 }, { P::kHold, 55 }, { P::kRecovery, 190 },
+                { P::subLevel, 58 }, { P::distSubMode, 1 }, { P::kLevel, -14 }
+            } },
+            { "Industrial Kick and Bass", {
+                { P::kTrigger, 3 }, { P::kRoute, 3 }, { P::kPreviewTrigger, 1 }, { P::kEndHz, 47 },
+                { P::kDrive, 15 }, { P::kClick, 48 }, { P::kLevel, -19 }, { P::kBandBypass, 0 },
+                { P::kLowHz, 140 }, { P::kHighHz, 1200 }, { P::kLowDepth, 91 }, { P::kMidDepth, 38 },
+                { P::kHighBypass, 1 }, { P::kLowThreshold, -41 }, { P::kMidThreshold, -36 },
+                { P::distBypass, 0 }, { P::distMidABypass, 0 }, { P::distMidAAlgorithm, mode (A::wavefold) },
+                { P::distMidADrive, 11 }, { P::clBypass, 0 }, { P::liBypass, 0 }
+            } },
+            { "Long Tail Reverse", {
+                { P::kTrigger, 3 }, { P::kRoute, 3 }, { P::kPreviewTrigger, 1 }, { P::kEndHz, 39 },
+                { P::kAmpDecay, 380 }, { P::kClick, 15 }, { P::kLevel, -20 }, { P::kBypass, 0 },
+                { P::kHold, 90 }, { P::kRecovery, 325 }, { P::kCurve, 1 }, { P::kFade, 32 },
+                { P::ampDelay, 120 }, { P::ampRise, 320 }, { P::ampSustain, 79 }
             } }
         };
     }

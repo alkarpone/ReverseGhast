@@ -197,6 +197,7 @@ namespace reverseghast
 #define LP_TOGGLE(N, G, ID, NAME, D) { Group::G, ID, NAME, Kind::toggle, D },
 #define LP_CHOICE(N, G, ID, NAME, K, D) { Group::G, ID, NAME, Kind::K, D },
 #include "LoudnessParameterList.inc"
+#include "KickParameterList.inc"
 #undef LP_NUM
 #undef LP_TOGGLE
 #undef LP_CHOICE
@@ -256,6 +257,18 @@ namespace reverseghast
             case Group::imager: return "Stereo Imager";
             case Group::clipper: return "Clipper";
             case Group::limiter: return "Limiter";
+            case Group::kDetect: return "Kick Detector & Rhythm";
+            case Group::kShape: return "Volume Shaper";
+            case Group::kCurve: return "Custom Recovery";
+            case Group::kAdaptive: return "Adaptive Ducking";
+            case Group::kBands: return "Multiband Ducking";
+            case Group::kLow: return "Kick Duck Low";
+            case Group::kMid: return "Kick Duck Mid";
+            case Group::kHigh: return "Kick Duck High";
+            case Group::kSpectrum: return "Collision Analysis";
+            case Group::kPhase: return "Bass Phase";
+            case Group::kPreview: return "Kick Preview";
+            case Group::kSample: return "Preview Sample";
         }
         return "";
     }
@@ -289,6 +302,17 @@ namespace reverseghast
             case Kind::transientMode: return { "Standard", "Reverse" };
             case Kind::harmonics: return { "Even", "Odd", "Mixed" };
             case Kind::clipMode: return { "Hard", "Soft", "Asymmetric" };
+            case Kind::kickTrigger: return { "External", "Host Grid", "MIDI Note", "Internal Preview" };
+            case Kind::kickTiming: return { "MIDI-triggered", "Kick-triggered", "Host-synchronized" };
+            case Kind::kickDetector: return { "Peak", "RMS", "Transient", "Frequency Selective" };
+            case Kind::kickCurve: return { "Linear", "Exponential", "Logarithmic", "S-shaped", "Custom" };
+            case Kind::kickBandCurve: return { "Linear", "Exponential", "Logarithmic", "S-shaped" };
+            case Kind::kickRestart: return { "Restart", "Ignore while active", "Extend hold" };
+            case Kind::kickTarget: return { "Combined bass", "Main stem", "Protected sub" };
+            case Kind::kickBandSource: return { "Matching band", "Broadband", "Selected trigger", "External only", "Preview only" };
+            case Kind::kickRoute: return { "Off", "Audible", "Detector only", "Audible + Detector" };
+            case Kind::kickPreviewTrigger: return { "Host Grid", "MIDI Note", "Manual" };
+            case Kind::kickSound: return { "Synthesized", "Sample" };
             case Kind::toggle:
             case Kind::number:   break;
         }
@@ -300,7 +324,9 @@ namespace reverseghast
         juce::AudioProcessorValueTreeState::ParameterLayout layout;
         for (const auto& spec : specs)
         {
-            const juce::ParameterID id { spec.id, spec.group >= Group::eq ? 3 : (spec.group >= Group::distortion ? 2 : 1) };
+            const auto version = spec.group >= Group::kDetect ? 4 : spec.group >= Group::eq ? 3
+                               : spec.group >= Group::distortion ? 2 : 1;
+            const juce::ParameterID id { spec.id, version };
             const auto name = juce::String (groupName (spec.group)) + " " + spec.label;
             if (spec.kind == Kind::number)
             {

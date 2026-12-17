@@ -136,6 +136,28 @@ fixed transport latency applies to earlier presets as well.
 
 At the start of Phase 04, the promoted Phase 03 graph and the checkout
 matched at `e8775eeb19178ea01c375415464be613be608e68`. Graphify reported
-1,068 nodes, 1,651 edges and 66 communities. The repository help confirms
-that a push triggers re-indexing. Phase 04 publication is pending user
-authorization.
+1,068 nodes, 1,651 edges and 66 communities. The promoted Phase 04 graph
+later matched `9e205f6563ac898695df6b2d6ab214f6721dcfe7`. Graphify
+re-indexes automatically when the connected repository receives a push.
+
+## Phase 05 reuse
+
+The kick detector uses `BiquadCoefficients`, `BiquadHistory` and `Follower`.
+The rhythm grid uses the migrated beat subdivisions through `StageTime`.
+The kick frame follows the existing stem latency through `FixedDelay`.
+Multiband sidechain ducking uses `ThreeBandCrossover` with the original
+low-band all-pass, and the collision analyzer uses two `SpectrumAnalysis`
+instances on its consumer thread. Spectral attenuation uses the existing
+allocation-free bell coefficient designer. The detector rearm logic,
+ducking envelopes, PPQ event scheduler, kick generator, sample loader
+and phase measurement are new ReverseGhast components.
+
+The JUCE project stays external. The root and existing IDs carry forward,
+and new IDs have parameter version hint 4. Earlier presets use MIDI voice
+timing and load with the new audio effects and preview bypassed. The
+host-reported latency is identical to Phase 04. The optional kick bus is a
+format-level addition, so hosts may need to rescan a previously cached VST3.
+
+At Phase 05 start the promoted ReverseGhast graph matched
+`9e205f6563ac898695df6b2d6ab214f6721dcfe7`. Indexing the new sources requires
+publishing the Phase 05 commit to the connected repository.

@@ -4,9 +4,10 @@
 | --- | --- |
 | `CMakeLists.txt` | Owns the JUCE integration, instrument metadata, format targets and CTest registration. |
 | `Source/PluginProcessor.*` | Owns the instrument buses, parameter state, voice and output telemetry. Renders each audio span up to the next MIDI event, then dispatches the event at its sample offset. |
-| `Source/SynthParameters.*` | Defines 415 stable APVTS parameters and converts cached atomic values to voice, distortion and loudness settings. |
-| `Source/PluginEditor.*` | Provides synthesis, distortion and loudness controls, envelope, response and transfer previews, waveform, spectrum and dynamics meters. |
-| `Source/FactoryPatches.*` | Applies seventeen complete parameter sets. Each starts from the same defaults and applies its own overrides. |
+| `Source/SynthParameters.*` | Defines 521 stable APVTS parameters and reads cached atomics for the instrument and downstream engines. |
+| `Source/PluginEditor.*` and `Source/KickBassDisplay.*` | Provide the development controls, editable recovery curve, processing and phase meters, and waveform and spectrum displays. |
+| `Source/FactoryPatches.*` | Applies 23 complete parameter sets. Each starts from the same defaults and applies its own overrides. |
+| `Source/DSP/Kick*.{h,cpp}` | Owns detection, PPQ timing, kick preview, alignment, ducking and asynchronous dual-signal analysis. |
 | `Source/DSP/DistortionEngine.*` | Owns pre/post tone shaping, matched crossover paths, distortion stages, sub protection, oversampling and output transport. |
 | `Source/DSP/LoudnessEngine.*` | Owns Phase 04 processing order, sub alignment, sample transport and output telemetry. |
 | `Source/DSP/DistortionAlgorithms.cpp` | Defines the stateless transfer functions used by the engine and editor. |
@@ -35,7 +36,11 @@ Sub oscillator  -> independent envelope -> mono sub tap
    Harmonic Exciter               matched exciter delay
    Stereo Imager                   |
                       \              /
-                      sub added once
+               Stem phase and independent stem gains
+                            |
+          Reintegration -> Band ducking -> Spectral ducking
+                            |
+                Optional generated preview added
                             |
                   4x Clipper -> Sample-Peak Limiter -> Stereo or Mono
 ```
@@ -136,20 +141,20 @@ units. Its transfer preview shows the instantaneous drive curve.
 - The multiband and glue compressors share a soft-knee gain computer
   with independently smoothed detector and gain stages. Upward
   compression is available on the multiband bands. The multiband sum and
-  its protected-sub copy use the same fourth-order Linkwitz–Riley
+  its protected-sub copy use the same fourth-order Linkwitzâ€“Riley
   topology. It preserves magnitude when summed, with a matching all-pass
   phase shift on the sub. Global bypass crossfades to direct, which changes
   phase near the crossover during the transition. Solo and mute govern
   the main bands. The separate sub remains in the output.
 - Reverse transient shaping uses delay-aligned synthesis envelope stages.
   Excitation adds an even, odd or mixed filtered residual from the shared
-  saturation curves at 2×. The imager processes the main side signal
+  saturation curves at 2Ã—. The imager processes the main side signal
   above its mono crossover using low/mid/high widths and bounded all-pass
   decorrelation. Neutral balance and Mid/Side balance preserve the mono
   fold. The Phase 03 **Off** protection mode includes the oscillator sub in
   the main stem. With Phase 03 bypassed, the original dry sub takes the
   protected path.
-- The clipper runs at 4× and offers a continuous soft knee, hard clipping
+- The clipper runs at 4Ã— and offers a continuous soft knee, hard clipping
   and asymmetric clipping with DC removal. Its dry path has the same
   delay as the wet path. The output ceiling applies to the wet path before
   the dry/wet blend. The peak limiter uses a fixed 10 ms audio delay,
@@ -167,9 +172,12 @@ units. Its transfer preview shows the instantaneous drive curve.
 
 The `ReverseGhastState` XML root and JUCE binary XML format are unchanged.
 The original parameter IDs retain version hint 1. Phase 03 adds version-hint-2
-IDs. Phase 04 appends version-hint-3 IDs. Earlier states restore the missing
-fields with the new modules bypassed and retain their original parameter
-values.
+IDs. Phase 04 appends version-hint-3 IDs and Phase 05 appends version-hint-4
+IDs. The custom recovery curve uses four ordered input and gain pairs
+with fixed endpoints. They are regular automatable parameters. Preview
+sample state stores an absolute file path in the XML root. Earlier states
+restore the missing fields with the new modules bypassed and retain their
+original parameter values.
 The host can automate all parameters. Voice settings use actual units and
 cached raw parameter atomics rather than querying the state tree on the
 audio thread. Continuous pitch, phase, gain, width, velocity, filter and
@@ -190,3 +198,50 @@ the waveform and `SpectrumAnalysis` FFT on the message thread. A separate
 atomic snapshot provides sample-peak and RMS levels, crest, Mid/Side levels,
 correlation, clipping activity and module gain changes. DSP storage and
 oversampling lanes are prepared before the callback.
+
+## Kick & Bass processing
+
+The JUCE instrument declares one optional Kick Sidechain input. The VST3
+client explicitly tags it auxiliary, and MIDI plus mono or stereo output
+remain available with the input disabled. The processor reads the sidechain
+for a bounded chunk before writing output because JUCE can alias these
+buffers. Stereo detection uses both channels. The host input never enters
+the output sum. An audible internal preview joins after ducking and before
+clipping and limiting. The combined monitor shows the bass alongside the
+kick input for comparison.
+
+The detector uses peak, RMS, transient contrast or a band-limited peak
+envelope. A quieter rearm threshold, a minimum interval and consecutive
+quiet samples reject oscillations in kick tails. Adaptive recovery can use
+the filtered external tail, or the internal tail with Preview trigger and
+detector routing enabled. MIDI events and PPQ grid points are evaluated at
+their sample offsets. The host clock resets on a locate or restart. An
+in-block loop boundary reschedules the grid from the loop start. MIDI still
+sets the selected or held bass pitch. The voice owns the reverse envelope
+and advances it once. The Volume Shaper owns a separate gain envelope.
+
+The source stage time-aligns its kick control frames with the
+distortion and exciter delay before shaping the bass. Polarity and the
+user-selected 0â€“10 ms fractional fine delay apply to both bass stems.
+Main and sub gains implement linked, main-only and protected-sub ducking.
+The three-band stage works on the joined bass using the paired Linkwitzâ€“Riley
+split and low all-pass. Its dry path has zero extra processing delay.
+The band split keeps magnitude coherent when all three bands are at unity.
+Automating multiband global bypass blends the direct and all-pass responses.
+
+The FFT and phase capture use a bounded single-producer FIFO. The audio
+thread transmits time-aligned samples and reads five collision scores
+from atomics. The consumer computes waveform snapshots, two Hann-window
+spectra, band-limited energy and correlation. Low-frequency capture compares
+a short range of positive bass delays and both polarities over the selected
+window. The auto-cut stage uses up to five fixed-Q bells, smooths reductions
+and limits aggregate depth. Stale scores decay. Analysis can lag in
+accelerated offline renders. The bank does not introduce lookahead or change
+the advertised latency of `175 + ceil(sampleRate * 0.010)` samples. Fine Delay
+remains a musical offset.
+
+Sample imports decode and build waveform peaks on a loader thread. It
+publishes an immutable slot and waits for a slot other than the audio
+reader's pinned slot before replacing data. File reads and disposal of
+replaced samples stay outside the callback. Missing sample references
+produce silence until the file can be loaded again.

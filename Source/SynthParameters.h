@@ -3,6 +3,7 @@
 #include "DSP/SynthTypes.h"
 #include "DSP/DistortionEngine.h"
 #include "DSP/LoudnessSettings.h"
+#include "DSP/KickSettings.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 
@@ -193,6 +194,7 @@ namespace reverseghast
 #define LP_TOGGLE(N, ...) N,
 #define LP_CHOICE(N, ...) N,
 #include "LoudnessParameterList.inc"
+#include "KickParameterList.inc"
 #undef LP_NUM
 #undef LP_TOGGLE
 #undef LP_CHOICE
@@ -202,12 +204,15 @@ namespace reverseghast
     enum class ControlGroup { oscA, oscB, sub, amp, pitch, filter, voice, distortion, distLow, distMid, distHigh, distSub, distGlobal, distPre, distPost,
         eq, eq1, eq2, eq3, eq4, eq5, eq6, eq7, eq8,
         dyn1, dyn2, dyn3, dyn4, dyn5, dyn6, dyn7, dyn8,
-        resonance, multiband, mbL, mbM, mbH, transient, glue, exciter, imager, clipper, limiter };
+        resonance, multiband, mbL, mbM, mbH, transient, glue, exciter, imager, clipper, limiter,
+        kDetect, kShape, kCurve, kAdaptive, kBands, kLow, kMid, kHigh, kSpectrum, kPhase, kPreview, kSample };
     enum class ControlKind
     {
         number, wave, subWave, toggle, curve, time, division, filter, voice, priority, glide,
         algorithm, oversampling, placement, subMode, eqType, eqSlope, eqChannel,
-        direction, detection, resonanceMode, transientMode, harmonics, clipMode
+        direction, detection, resonanceMode, transientMode, harmonics, clipMode,
+        kickTrigger, kickTiming, kickDetector, kickCurve, kickBandCurve, kickRestart, kickTarget,
+        kickBandSource, kickRoute, kickPreviewTrigger, kickSound
     };
 
     struct ParamSpec
@@ -238,6 +243,7 @@ namespace reverseghast
         dsp::LoudnessSettings loudnessSettings() const noexcept;
         dsp::EqSettings eqSettings() const noexcept;
         dsp::AdvancedClipSettings clipSettings() const noexcept;
+        dsp::KickSettings kickSettings() const noexcept;
 
     private:
         std::array<const std::atomic<float>*, parameterCount> raw {};

@@ -33,6 +33,8 @@ juce_add_plugin(ReverseGhast
 
 target_sources(ReverseGhast PRIVATE
     Source/FactoryPatches.cpp
+    Source/KickBassDisplay.cpp
+    Source/KickParameters.cpp
     Source/LoudnessParameters.cpp
     Source/PluginEditor.cpp
     Source/PluginProcessor.cpp
@@ -44,6 +46,10 @@ target_sources(ReverseGhast PRIVATE
     Source/DSP/DistortionStageProcessor.cpp
     Source/DSP/EnvelopeFollower.cpp
     Source/DSP/FlangerProcessor.cpp
+    Source/DSP/KickAnalysis.cpp
+    Source/DSP/KickBassEngine.cpp
+    Source/DSP/KickPreview.cpp
+    Source/DSP/KickTiming.cpp
     Source/DSP/LoudnessDynamics.cpp
     Source/DSP/LoudnessEngine.cpp
     Source/DSP/LoudnessOutput.cpp
@@ -77,7 +83,8 @@ target_link_libraries(ReverseGhast
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(ReverseGhastTests Tests/DspTests.cpp Tests/SynthTests.cpp Tests/DistortionTests.cpp Tests/LoudnessTests.cpp)
+    add_executable(ReverseGhastTests Tests/DspTests.cpp Tests/SynthTests.cpp Tests/DistortionTests.cpp Tests/LoudnessTests.cpp
+        Tests/KickBassTests.cpp)
     target_include_directories(ReverseGhastTests PRIVATE
         Source "$<TARGET_PROPERTY:ReverseGhast,INCLUDE_DIRECTORIES>")
     target_compile_definitions(ReverseGhastTests PRIVATE

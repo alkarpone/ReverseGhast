@@ -14,6 +14,7 @@ namespace reverseghast::dsp
         static constexpr int numBins = fftSize / 2;
 
         void pushSample (float sample) noexcept;
+        void reset() noexcept;
         const std::array<float, numBins>& rawMagnitudesDb() const noexcept { return magnitudesDb; }
         const std::array<float, numBins>& getMagnitudesDb() const noexcept { return smoothedMagnitudesDb; }
 

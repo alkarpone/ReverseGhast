@@ -2,6 +2,14 @@
 
 namespace reverseghast::dsp
 {
+    void SpectrumAnalysis::reset() noexcept
+    {
+        fifoIndex = 0;
+        magnitudesDb.fill (minDb - 12.0f);
+        smoothedMagnitudesDb.fill (minDb);
+        smoothingInitialised = false;
+    }
+
     void SpectrumAnalysis::pushSample (float sample) noexcept
     {
         fifoAccumulator[(size_t) fifoIndex++] = sample;

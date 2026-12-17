@@ -27,8 +27,9 @@ namespace
                  "Incorrect instrument identity");
         require (processor.acceptsMidi() && ! processor.producesMidi() && ! processor.isMidiEffect(),
                  "Incorrect MIDI configuration");
-        require (processor.getBusCount (true) == 0 && processor.getTotalNumOutputChannels() == 2,
-                 "Expected stereo output and zero input buses");
+        require (processor.getBusCount (true) == 1 && processor.getTotalNumInputChannels() == 0
+                 && processor.getTotalNumOutputChannels() == 2 && ! processor.getVST3ClientExtensions()->getPluginHasMainInput(),
+                 "Expected a disabled auxiliary input and stereo instrument output");
 
         auto monoLayout = processor.getBusesLayout();
         monoLayout.outputBuses.set (0, juce::AudioChannelSet::mono());
@@ -265,6 +266,8 @@ namespace
 
 void testLoudness();
 void benchmarkLoudness();
+void testKickBass();
+void benchmarkKickBass();
 
 int main (int argc, char** argv)
 {
@@ -276,6 +279,11 @@ int main (int argc, char** argv)
             benchmarkLoudness();
             return 0;
         }
+        if (argc > 1 && juce::String (argv[1]) == "--phase05-benchmark")
+        {
+            benchmarkKickBass();
+            return 0;
+        }
         testPhaser();
         testClipper();
         testAnalysis();
@@ -283,7 +291,8 @@ int main (int argc, char** argv)
         testSynthesis();
         testDistortion();
         testLoudness();
-        std::cout << "DSP, analysis, synthesis, distortion and loudness checks passed.\n";
+        testKickBass();
+        std::cout << "DSP, analysis, synthesis, distortion, loudness and kick/bass checks passed.\n";
         return 0;
     }
     catch (const std::exception& error)

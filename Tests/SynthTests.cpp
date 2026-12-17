@@ -480,7 +480,7 @@ namespace
 
         const std::vector<Event> notes { { 0, juce::MidiMessage::noteOn (1, 45, 1.0f) } };
         const auto names = factoryPatchNames();
-        require (names.size() == 17, "Factory patches are missing");
+        require (names.size() == 23, "Factory patches are missing");
         Signal previous;
         std::array<double, 2> lowestPatchRms { 1.0, 1.0 }, highestPatchRms {};
         auto preLimiterPeak = 0.0f;
@@ -499,7 +499,7 @@ namespace
             require (peakLevel > 0.025f && peakLevel < 0.85f && original != previous,
                      "Factory patch was silent, too loud or duplicated");
             previous = original;
-            if (i >= 5)
+            if (i >= 5 && i < 17)
             {
                 const auto group = i < 11 ? 0u : 1u;
                 double energy = 0.0;
@@ -627,6 +627,19 @@ namespace
         for (auto i = 1; i <= 10; ++i)
         {
             modules->setSelectedId (i, juce::sendNotificationSync);
+            editor->paintEntireComponent (graphics, true);
+        }
+        tabs->setCurrentTabIndex (tabs->getTabNames().indexOf ("Kick & Bass"));
+        auto* kickPage = tabs->getCurrentContentComponent();
+        require (kickPage != nullptr, "Kick and bass editor page is missing");
+        juce::ComboBox* kickModules = nullptr;
+        for (auto* child : kickPage->getChildren())
+            if (auto* choices = dynamic_cast<juce::ComboBox*> (child))
+                kickModules = choices;
+        require (kickModules != nullptr && kickModules->getNumItems() == 12, "Kick and bass module selector is incomplete");
+        for (auto i = 1; i <= kickModules->getNumItems(); ++i)
+        {
+            kickModules->setSelectedId (i, juce::sendNotificationSync);
             editor->paintEntireComponent (graphics, true);
         }
     }

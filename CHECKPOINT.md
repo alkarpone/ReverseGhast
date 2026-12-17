@@ -1,3 +1,84 @@
+# Phase 05 checkpoint
+
+## Milestones
+
+- **Exploration.** Read the repository instructions and Phase 04 documentation.
+  Graphify MCP for `alkarpone/ReverseGhast` matched checkout
+  `9e205f6563ac898695df6b2d6ab214f6721dcfe7`. The promoted graph had 1,675
+  nodes, 2,776 edges and 98 communities. The scoped architecture query
+  reported 1,142 context tokens and 1,982 served tokens. Verified the
+  processor, stem routing, crossover, follower, delay and spectrum in source.
+- **DSP and integration.** Added the kick bus, detector, MIDI/PPQ/preview
+  triggers, fixed and adaptive shaping, independent stem gains and three-band
+  ducking. Added phase controls, asynchronous collision analysis, spectral
+  cuts and synthesized and WAV/AIFF kick preview. Modified `PluginProcessor`,
+  `MonoVoice`, `LoudnessEngine` and CMake. The five new DSP implementation
+  files live in `Source/DSP/`. Reused `ThreeBandCrossover`, `FixedDelay`,
+  `SpectrumAnalysis`, `StageTime`, `BiquadCoefficients`, `BiquadHistory`
+  and `Follower`.
+- **Controls and state.** Added 106 version-4 APVTS parameters, editable
+  recovery breakpoints, an external sample reference, six synthesized
+  factory test sounds and the development editor's Kick & Bass tab.
+  Changes are in `KickParameterList.inc`, `KickParameters.cpp`,
+  `SynthParameters`, `FactoryPatches`, `KickBassDisplay` and `PluginEditor`.
+- **Windows builds and VST3 bus smoke.** Windows x64 Release produced VST3
+  and Standalone. The VST3 SDK host confirmed an auxiliary input with
+  activation off by default. It exercised disabled, mono and stereo layouts,
+  input isolation, MIDI note-on/off and host latency at 44.1, 48 and 96 kHz.
+
+## Verification
+
+- Windows x64 Release used Visual Studio 2026 and the shared JUCE 8.0.14
+  checkout. CTest passed at 44.1, 48 and 96 kHz, with processor blocks from
+  1 to 12,000 samples and bounded internal chunks. `Tests/KickBassTests.cpp`
+  exercises detector timing and quiet rearm, four recovery curves and
+  custom coordinates, retriggering, adaptive tail bounds, independent
+  sub and band gains, reconstruction, phase and latency, MIDI and grid
+  triggers, loops and transport stop. It also checks preview routes,
+  WAV/AIFF loading, state round trips, unavailable files and sidechain
+  input isolation. The existing suite checks the previous presets and
+  renders all 12 new editor pages.
+- The spectral fixture measured 0.96 overlap and a 7.00 dB cut with a
+  7 dB ceiling. Its 62 Hz reference was estimated at 61.64 Hz. The phase
+  fixture recovered 3.67 ms and inverse polarity from a 3.75 ms test
+  displacement.
+- The VST3 SDK host checked disabled, mono and stereo auxiliary layouts.
+  At 44.1, 48 and 96 kHz the plugin reported 616, 655 and 1,135 samples,
+  respectively, and MIDI playback and release stayed sample-aligned.
+  Pluginval 1.0.4 passed strictness 10 including editor lifecycle,
+  bus activation, state and fuzzing all 521 parameters. The successful run
+  took 56 seconds and used a 90-second timeout after the initial timeout.
+  Logs are in `build/validation-tools/phase05/`.
+
+## Performance
+
+Windows x64 Release on AMD Ryzen 9 7950X, 48 kHz stereo, 128-sample
+blocks. The measurements include the instrument and its default Phase 03
+and 04 paths. They report callback wall time as a percentage of the audio
+duration, excluding separate analysis-worker CPU.
+
+| Configuration | Time / real time |
+| --- | ---: |
+| Phase 05 bypassed | 1.02% |
+| Fixed and adaptive | 1.23% |
+| Fixed, adaptive and bands | 1.92% |
+| Fixed, adaptive, bands and spectral analysis enabled | 1.95% |
+
+## Remaining host checks and publication
+
+- Ableton Live is installed. DAW sidechain routing and Standalone audio
+  device playback require a native host session. AU and macOS VST3 and
+  Standalone builds require macOS.
+- FFT-driven ducking responds on analysis-frame and worker scheduling
+  timescales. Fixed, adaptive and band ducking operate at audio rate.
+  The phase comparison uses mono waveform folds, and its suggested delay
+  is constrained to the available 0–10 ms bass-delay range.
+- Five Graphify calls were made. Its last promoted SHA is still
+  `9e205f6563ac898695df6b2d6ab214f6721dcfe7`. The repository help confirms
+  that a push triggers reindexing. The next publication step is to push
+  the Phase 05 commit after authorization, then compare its SHA with the
+  promoted Graphify index.
+
 # Phase 04 checkpoint
 
 ## Exploration and implementation

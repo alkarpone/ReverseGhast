@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "FactoryPatches.h"
+#include "KickBassDisplay.h"
 #include "PluginProcessor.h"
 #include "DSP/SpectrumAnalysis.h"
 #include "DSP/ThreeBandCrossover.h"
@@ -685,6 +686,57 @@ namespace reverseghast
             int selected = 0;
         };
 
+        class KickBassControls final : public juce::Component
+        {
+        public:
+            explicit KickBassControls (PluginProcessor& owner) : display (owner), curve (owner)
+            {
+                using G = ControlGroup;
+                constexpr std::array groups { G::kDetect, G::kShape, G::kCurve, G::kAdaptive, G::kBands, G::kLow,
+                    G::kMid, G::kHigh, G::kSpectrum, G::kPhase, G::kPreview, G::kSample };
+                int id = 1;
+                for (auto group : groups)
+                {
+                    pagePicker.addItem (groupName (group), id++);
+                    auto* controls = pages.add (new ScrollControls (owner.parameterState(), group));
+                    addChildComponent (controls);
+                }
+                pagePicker.setTitle ("Kick and bass controls");
+                pagePicker.onChange = [this] { showPage(); };
+                pagePicker.setSelectedId (1, juce::dontSendNotification);
+                addAndMakeVisible (pagePicker);
+                addAndMakeVisible (display);
+                addChildComponent (curve);
+                showPage();
+            }
+
+            void resized() override
+            {
+                auto bounds = getLocalBounds().reduced (5);
+                display.setBounds (bounds.removeFromTop (std::min (208, getHeight() / 2)));
+                pagePicker.setBounds (bounds.removeFromTop (27).removeFromLeft (240).reduced (2));
+                if (curve.isVisible())
+                    curve.setBounds (bounds.removeFromRight (bounds.getWidth() * 2 / 5));
+                for (auto* page : pages)
+                    page->setBounds (bounds);
+            }
+
+        private:
+            void showPage()
+            {
+                const auto index = pagePicker.getSelectedItemIndex();
+                for (int i = 0; i < pages.size(); ++i)
+                    pages[i]->setVisible (i == index);
+                curve.setVisible (index == 2);
+                resized();
+            }
+
+            KickBassDisplay display;
+            DuckCurveEditor curve;
+            juce::ComboBox pagePicker;
+            juce::OwnedArray<ScrollControls> pages;
+        };
+
         class EditorTabs final : public juce::TabbedComponent
         {
         public:
@@ -694,7 +746,11 @@ namespace reverseghast
                 display.showDistortion (name == "Distortion");
                 const auto* loudness = dynamic_cast<LoudnessControls*> (getCurrentContentComponent());
                 display.showLoudness (loudness != nullptr, loudness != nullptr ? loudness->selectedGroup() : ControlGroup::eq1);
+                if (onTabChanged != nullptr)
+                    onTabChanged (name == "Kick & Bass");
             }
+
+            std::function<void (bool)> onTabChanged;
 
         private:
             SynthDisplay& display;
@@ -712,7 +768,12 @@ namespace reverseghast
                 factory.setTextWhenNothingSelected ("Load factory patch");
                 factory.onChange = [this]
                 {
-                    loadFactoryPatch (processor.parameterState(), factory.getSelectedItemIndex());
+                    const auto selected = factory.getSelectedItemIndex();
+                    if (selected >= 0)
+                    {
+                        loadFactoryPatch (processor.parameterState(), selected);
+                        processor.kickBass().samples().load ({});
+                    }
                     factory.setSelectedId (0, juce::dontSendNotification);
                 };
                 addAndMakeVisible (factory);
@@ -731,6 +792,12 @@ namespace reverseghast
                                     juce::Colour (0xff303337), new ScrollControls (processor.parameterState(), group), true);
                 tabs.addTab ("Distortion", juce::Colour (0xff303337), stages.release(), true);
                 tabs.addTab ("Loudness", juce::Colour (0xff303337), new LoudnessControls (processor.parameterState(), display), true);
+                tabs.addTab ("Kick & Bass", juce::Colour (0xff303337), new KickBassControls (processor), true);
+                tabs.onTabChanged = [this] (bool kickPage)
+                {
+                    display.setVisible (! kickPage);
+                    resized();
+                };
 
                 setResizable (true, true);
                 setResizeLimits (850, 495, 1380, 760);
@@ -748,7 +815,8 @@ namespace reverseghast
                 auto header = bounds.removeFromTop (37);
                 factory.setBounds (header.removeFromLeft (265).reduced (3));
                 master.setBounds (header.removeFromRight (350));
-                display.setBounds (bounds.removeFromTop (130));
+                if (display.isVisible())
+                    display.setBounds (bounds.removeFromTop (130));
                 tabs.setBounds (bounds);
             }
 
