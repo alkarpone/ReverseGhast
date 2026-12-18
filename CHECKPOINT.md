@@ -31,7 +31,8 @@
   Advanced disclosure, lookup and highlighting of `dist_mid_b_bias`,
   and resizing to the minimum content size. The host pass exposed a
   cramped ducking unit and two truncated Overview labels, which were
-  corrected before the final build.
+  corrected before the final build. Reopened the final installed bundle
+  and confirmed the corrected labels and unit at the minimum size.
 - Live playback of an automation lane and sidechain audio were outside
   this smoke check. macOS targets, physical HiDPI and Standalone audio
   device playback remain unverified.
@@ -43,8 +44,11 @@
   the main editor, modulation editor and macros. The organization query
   reported 1,182 rendered context tokens. Total billing tokens are not
   exposed by the tool.
-- A push to the tracked branch requests indexing. Record the promoted
-  implementation SHA after it becomes available.
+- Pushed implementation commit `6805a9863b62bfe1a749c329106bb589be015cf1`
+  to `origin/main`. Graphify promoted the exact commit on 2026-12-18
+  at 16:49:38 UTC, with 3,200 nodes and 5,585 edges.
+- Nine Graphify calls ran through implementation SHA verification,
+  including the five exploration calls.
 
 # Versioned VST3 deployment checkpoint
 
