@@ -23,7 +23,8 @@ namespace
     void testInstrument()
     {
         reverseghast::PluginProcessor processor;
-        require (processor.getName() == "ReverseGhast" && JucePlugin_IsSynth,
+        require (processor.getName() == JucePlugin_Name
+                 && processor.getName().startsWith ("ReverseGhast") && JucePlugin_IsSynth,
                  "Incorrect instrument identity");
         require (processor.acceptsMidi() && ! processor.producesMidi() && ! processor.isMidiEffect(),
                  "Incorrect MIDI configuration");

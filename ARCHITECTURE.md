@@ -19,8 +19,11 @@
 
 The shared CMake target is `ReverseGhast`. JUCE builds `ReverseGhast_VST3` and
 `ReverseGhast_Standalone` on Windows and macOS, and `ReverseGhast_AU` on
-macOS. The manufacturer code is `RgAu`, the plugin code is `RvGh`, and the
-bundle ID is `com.alkarpone.reverseghast`. The AU uses the Music Device type.
+macOS. The manufacturer code is `RgAu`. The release version determines the
+product name, plug-in code and bundle ID. Version 0.5 uses `ReverseGhast0.5`,
+`R050` and `com.alkarpone.reverseghast.v050`. The AU uses the Music Device
+type. Windows deployment copies each version to its own VST3 bundle in the
+configured destination.
 
 ## Synthesis and routing
 

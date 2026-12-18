@@ -3,6 +3,10 @@
 - Use Graphify first for codebase exploration. Compare its reported commit
   with the checkout before relying on relationships. Use the actual source
   to verify implementations and any differences from the graph.
+- Ask the user for the release version before each new versioned build unless
+  they have already supplied it for that build. Deploy Windows VST3 bundles to
+  `C:/Program Files/Common Files/VST3/ReverseGhast/` using the versioned
+  product name and plug-in code. Preserve other versions.
 - Prefer targeted source reads for the files and symbols in scope. Avoid
   repeated full-project scans and use text search for literals or unindexed
   code.

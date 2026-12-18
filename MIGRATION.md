@@ -1,5 +1,9 @@
 # PhaseScar migration
 
+Versioned releases use a distinct JUCE plug-in code and bundle ID per
+version. The earlier unversioned build used `RvGh` and can remain installed
+alongside version 0.5 (`R050`). Host sessions retain the identity they saved.
+
 The source checkout and Graphify snapshot matched at
 `9eac82b3bf0f92f1f3a9f349cb3c31a71d58b18e`. Graphify showed the active effect
 chain, UI relationships and a second set of BassMutator DSP components. The

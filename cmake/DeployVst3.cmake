@@ -1,0 +1,7 @@
+if(NOT IS_DIRECTORY "${SOURCE_BUNDLE}" OR NOT DESTINATION)
+    message(FATAL_ERROR "SOURCE_BUNDLE must be a VST3 bundle directory and DESTINATION must be set.")
+endif()
+get_filename_component(bundle_name "${SOURCE_BUNDLE}" NAME)
+file(MAKE_DIRECTORY "${DESTINATION}")
+file(COPY "${SOURCE_BUNDLE}" DESTINATION "${DESTINATION}")
+message(STATUS "Deployed ${DESTINATION}/${bundle_name}")

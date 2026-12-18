@@ -1,3 +1,14 @@
+# Versioned VST3 deployment checkpoint
+
+- Windows x64 Release built `ReverseGhast_VST3` and `ReverseGhastTests`
+  with shared JUCE at `A:/JUCE`. CTest passed 1/1.
+- Version 0.5 uses product name `ReverseGhast0.5`, plug-in code `R050`
+  and a distinct bundle ID. The generated VST3 module metadata confirms
+  the name and class ID.
+- Deployed to `C:/Program Files/Common Files/VST3/ReverseGhast/`.
+  The installed binary SHA-256 matches the Release binary.
+- Ableton scanning and simultaneous loading remain unverified in a live host.
+
 # Phase 07 checkpoint
 
 ## Exploration and integration

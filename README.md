@@ -264,11 +264,19 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 JUCE packages the VST3 and Standalone builds under
-`build/ReverseGhast_artefacts/Release/`. The macOS build also produces an Audio
-Unit component. Copy or install the packages from there when needed. For
+`build/ReverseGhast_artefacts/Release/`. The default release is `0.5`.
+Set `REVERSEGHAST_VERSION` at configure time to change it, for example
+`-DREVERSEGHAST_VERSION=0.6`. Use single-digit version components.
+Windows VST3 builds copy the versioned bundle to
+`C:/Program Files/Common Files/VST3/ReverseGhast/` by default. This requires
+write permission to that directory. Set `REVERSEGHAST_DEPLOY_VST3=OFF` to
+build without deployment, or change `REVERSEGHAST_VST3_DESTINATION` to
+choose another directory. Different versions have distinct plug-in codes
+and can coexist in the host. Rescan plug-ins in the host after deployment.
+The macOS build also produces an Audio Unit component. For
 host-level validation, pass the VST3 bundle to
 [pluginval](https://github.com/Tracktion/pluginval). On macOS, install the AU
-before running `auval -v aumu RvGh RgAu`.
+before running `auval -v aumu R050 RgAu` for version 0.5.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for voice behavior, routing and state
 and [MIGRATION.md](MIGRATION.md) for component and test provenance.
