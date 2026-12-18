@@ -6,6 +6,38 @@ and a dedicated mono sub. The development editor exposes the voice, envelopes
 and resonant filter alongside the multiband distortion and loudness engines,
 with live spectrum and metering.
 
+## Development editor
+
+**Overview** gives quick access to the factory sounds, reverse envelope,
+basic voice controls, nine signature macros, master output, peak metering
+and fixed kick ducking. The top strip keeps the factory patch menu and
+parameter search available from every section.
+
+- **Synthesis** contains the oscillators, sub, reverse and pitch envelopes, filter and voice.
+- **Distortion** contains the multiband drive, pre/post EQ and sub protection.
+- **EQ & Dynamics** contains EQ, resonance suppression, compression, transient shaping and excitation.
+- **Kick & Bass** contains ducking, sidechain detection, timing, phase measurement and preview.
+- **Modulation** contains the source editors and matrix.
+- **Macros** contains profiles, mappings, randomization and A/B comparison.
+- **Output** contains master gain, imaging, clipping, limiting and analysis.
+
+Choose an individual module or band to edit. Use **Controls** to collapse
+a panel and **Advanced** to open its secondary parameters. Muted controls
+remain editable so settings can be prepared while a module is bypassed.
+Search by module, label or automation ID and select a result to reveal it.
+Double-click a parameter label to restore its default. Double-clicking a
+numeric slider or macro knob also resets its base. **Reset module** restores
+the selected panel's base values after confirmation. These resets preserve
+routes and macro mappings.
+
+**Pop-up tips** and **Context help** can be switched independently. The footer
+shows the current value and available unit. Teal labels mark routed or
+mapped destinations. The footer includes the effective value for those
+destinations and identifies host-automatable parameters. VST3 hosts can
+provide parameter actions from the label's right-click menu.
+
+See [GUI audit](GUI_AUDIT.md) for a module inventory and overlap analysis.
+
 ## Play
 
 Load the VST3 on a MIDI track, or select a MIDI input in the Standalone audio
@@ -15,19 +47,19 @@ demonstrates tempo sync and stereo unison. **Deep Rolling Bass** demonstrates
 legato glide, **Aggressive Pitch Sweep** uses a negative sweep and band-pass
 filter, and **Clean Sub Reverse** isolates the dedicated sub.
 
-The **Reverse Envelope** tab sets the buildup from delay through rise, peak
+The **Reverse Envelope** module in **Synthesis** sets the buildup from delay through rise, peak
 hold, fade and sustain. Releasing the selected note starts the release from
 the current level. In **BPM Sync**, choose a division for each stage. The
-Standalone and hosts that omit tempo use 120 BPM. The **Pitch Envelope** tab
+Standalone and hosts that omit tempo use 120 BPM. The **Pitch Envelope** module
 sets the signed sweep amount and its depth for each oscillator. **Follow Main
-Envelope** on the **Sub** tab links the sub timing to the main shape. Switch it
+Envelope** in the **Sub** module links the sub timing to the main shape. Switch it
 off to give the sub its own rise, curve, sustain and release.
 
 ## Distortion
 
-Open **Distortion** and turn off **Bypass** in **Overview**. The LOW, MID and
+In **Distortion**, select the **Distortion** module and clear **Bypass**. The switch is also available on **Overview**. The LOW, MID and
 HIGH pages each have input and output gain, solo, mute and two serial
-distortion stages. Turn off a stage's bypass to hear it. The Overview crossover
+distortion stages. Turn off a stage's bypass to hear it. The Distortion module crossover
 controls start at 120 Hz and 2 kHz. The display shows the effective frequencies
 when the controls overlap. Select a stage above the transfer plot to see the
 curve at its current settings. The spectrum and meters show live output and
@@ -60,9 +92,8 @@ The patch menu includes six Phase 03 sounds. Try a held MIDI note around
 
 ## Dynamics and loudness
 
-Open **Loudness** to select a module and, for EQ and multiband compression,
-a band. All ten modules start bypassed. For **Parametric EQ**, clear Global
-EQ Bypass and enable a band. Drag its response plot to set frequency and
+Open **EQ & Dynamics** to select a module and, for EQ and multiband compression,
+a band. All ten modules start bypassed. For **Parametric EQ**, select the **Parametric EQ** group in the band picker to clear the global bypass, then select and enable a band. Drag its response plot to set frequency and
 gain. Pass filters offer 12, 24, 36 and 48 dB/octave slopes. **Dynamic EQ**
 can boost or cut the bell and shelves from a separate band-limited peak or
 RMS detector. Its meter shows the current signed gain change in dB.
@@ -187,7 +218,7 @@ store both the base values and modulation settings.
 
 ## Smart Macros
 
-Open **Smart Macros** and load a **Macro Focus** factory patch. The nine
+Open **Macros** and load a **Macro Focus** factory patch. The nine
 signature controls are MASS, RAGE, SUB FORCE, GRIND, PRESSURE, WIDTH,
 DARKNESS, PUNCH and DESTRUCT. The four User controls each take up to 12
 mappings. Double-click a knob to zero its base value. The readout below the

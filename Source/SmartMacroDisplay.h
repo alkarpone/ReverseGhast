@@ -5,5 +5,6 @@
 namespace reverseghast
 {
     class PluginProcessor;
+    juce::Component* makeSignatureMacroControls (PluginProcessor&);
     juce::Component* makeSmartMacroEditor (PluginProcessor&);
 }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-set(REVERSEGHAST_VERSION "0.5" CACHE STRING "Release version for the plugin")
+set(REVERSEGHAST_VERSION "0.6" CACHE STRING "Release version for the plugin")
 if(NOT REVERSEGHAST_VERSION MATCHES "^([0-9])\\.([0-9])(\\.([0-9]))?$")
     message(FATAL_ERROR "Use a version with single-digit components, such as 0.5 or 1.0.1.")
 endif()
@@ -64,6 +64,7 @@ if(WIN32)
 endif()
 
 target_sources(ReverseGhast PRIVATE
+    Source/EditorHelp.cpp
     Source/FactoryPatches.cpp
     Source/KickBassDisplay.cpp
     Source/Modulation.cpp
@@ -123,11 +124,12 @@ target_link_libraries(ReverseGhast
 include(CTest)
 if(BUILD_TESTING)
     add_executable(ReverseGhastTests Tests/DspTests.cpp Tests/SynthTests.cpp Tests/DistortionTests.cpp Tests/LoudnessTests.cpp
-        Tests/KickBassTests.cpp Tests/ModulationSourceTests.cpp Tests/ModulationTests.cpp Tests/SmartMacroTests.cpp)
+        Tests/KickBassTests.cpp Tests/ModulationSourceTests.cpp Tests/ModulationTests.cpp Tests/SmartMacroTests.cpp Tests/EditorTests.cpp)
     target_include_directories(ReverseGhastTests PRIVATE
         Source "$<TARGET_PROPERTY:ReverseGhast,INCLUDE_DIRECTORIES>")
     target_compile_definitions(ReverseGhastTests PRIVATE
         "$<TARGET_PROPERTY:ReverseGhast,COMPILE_DEFINITIONS>")
     target_link_libraries(ReverseGhastTests PRIVATE ReverseGhast)
     add_test(NAME ReverseGhast.Dsp COMMAND ReverseGhastTests)
+    add_test(NAME ReverseGhast.Editor COMMAND ReverseGhastTests --editor)
 endif()

@@ -1,4 +1,5 @@
 #include "ModulationDisplay.h"
+#include "EditorHelp.h"
 #include "CurveCanvas.h"
 #include "PluginProcessor.h"
 
@@ -111,7 +112,7 @@ namespace reverseghast
                 label->setText (name, enabledNotification);
                 addAndMakeVisible (label);
                 auto* control = new T;
-                control->setTitle (name);
+                ui::describe (*control, name, ui::modulatorHelp (name));
                 entries.add (control);
                 addAndMakeVisible (control);
                 return *control;
@@ -180,7 +181,7 @@ namespace reverseghast
                 copy.onClick = [this] { copyCurve(); };
                 paste.onClick = [this] { pasteCurve(); };
                 step.onChange = [this] { rebuildFields(); };
-                curve.setTooltip ("Double-click to add. Right-click to remove. Shift-drag to bend the outgoing segment.");
+                ui::describe (curve, "Source curve", "Drag points to change the source over time. Double-click to add a point, right-click to remove it and Shift-drag to change the bend to the next point.");
                 for (auto* c : std::initializer_list<juce::Component*> { &viewport, &curve, &snapX, &snapY, &invert, &mirror,
                                                                          &shape, &resetCurve, &copy, &paste, &step })
                     sourcePage.addAndMakeVisible (c);
@@ -234,6 +235,35 @@ namespace reverseghast
                         &multiplier, &polarity, &domain, &enabled, &bypass, &global, &depth, &tension, &add,
                         &duplicate, &remove, &clear, &status, &value })
                     matrixPage.addAndMakeVisible (c);
+                ui::describe (view, "Modulation view", "Switch between source editing and the route matrix.");
+                ui::describe (source, "Modulation source", "Choose the LFO, envelope, sequencer, random, follower or MIDI source to edit.");
+                ui::describe (drag, "Drag source", "Drag the selected source to the destination selector in Matrix to create a route to the selected target.");
+                ui::describe (snapX, "Snap X", "Snap curve points to the horizontal grid while adding or moving them.");
+                ui::describe (snapY, "Snap Y", "Snap curve values to the vertical grid while adding or moving them.");
+                ui::describe (invert, "Invert Y", "Flip the selected source curve vertically to reverse its movement.");
+                ui::describe (mirror, "Mirror X", "Reverse the selected source curve in time.");
+                ui::describe (shape, "Curve template", "Choose the shape that Reset will load into the selected curve.");
+                ui::describe (resetCurve, "Reset curve", "Replace the selected source curve with the chosen template. Matrix routes remain in place.");
+                ui::describe (copy, "Copy curve", "Copy the selected source curve to the clipboard for another compatible source.");
+                ui::describe (paste, "Paste curve", "Replace the selected source curve with a ReverseGhast curve from the clipboard.");
+                ui::describe (step, "Step to edit", "Select a sequence cell to edit its value and probability.");
+                ui::describe (sourceFilter, "Filter by source", "Show only routes starting from the selected source, or choose All sources.");
+                ui::describe (destFilter, "Filter destinations", "Enter part of a destination name to narrow the route list.");
+                ui::describe (route, "Route to edit", "Select an existing route, or New route to prepare another assignment.");
+                ui::describe (routeSource, "Route source", "Choose the source whose output moves this destination.");
+                ui::describe (dest, "Route destination", "Choose the parameter this route moves. Drop a source here to create a route.");
+                ui::describe (multiplier, "Route multiplier", "Scale this route with a second source so the movement depends on both sources.");
+                ui::describe (polarity, "Route polarity", "Keep the source's native range or convert it to unipolar or bipolar movement.");
+                ui::describe (domain, "Depth units", "Use a fraction of the full destination range or its native parameter units for depth.");
+                ui::describe (depth, "Route depth", "Increase the amount of movement. Negative depth reverses direction and zero removes this route's contribution.");
+                ui::describe (tension, "Route curve", "Bend the response so movement is concentrated near one end of the source range.");
+                ui::describe (enabled, "Enable route", "Let this route contribute to its destination.");
+                ui::describe (bypass, "Bypass route", "Suspend the selected route while retaining its settings.");
+                ui::describe (global, "Bypass modulation matrix", "Suspend the matrix's modulation routes while keeping them available for later use.");
+                ui::describe (add, "Add route", "Create an assignment using the chosen source, destination and route fields.");
+                ui::describe (duplicate, "Duplicate route", "Copy the selected route into a new slot. Both active routes can contribute.");
+                ui::describe (remove, "Remove route", "Remove the selected route, keeping the other assignments and the destination's base value.");
+                ui::describe (clear, "Clear all routes", "Remove every matrix route.");
                 listRoutes();
                 rebuildSource();
                 startTimerHz (24);

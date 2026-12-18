@@ -4,7 +4,7 @@
 
 namespace reverseghast
 {
-    class DuckCurveEditor final : public juce::Component, private juce::Timer
+    class DuckCurveEditor final : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
         explicit DuckCurveEditor (PluginProcessor&);
@@ -21,7 +21,7 @@ namespace reverseghast
         int selected = -1;
     };
 
-    class KickBassDisplay final : public juce::Component, private juce::Timer
+    class KickBassDisplay final : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
         explicit KickBassDisplay (PluginProcessor&);

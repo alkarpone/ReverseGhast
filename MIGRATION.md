@@ -201,3 +201,17 @@ The 29 earlier patches retain their indices and clear the macro bases.
 The 15 appended sounds select their DSP topology explicitly, then load
 their macro values and profile. PhaseScar stays outside the change and
 the plugin's reported latency is unchanged.
+
+
+## Phase 07.5 editor organization
+
+The development editor groups the same 534 APVTS parameters into new
+sections. The IDs, ordering, defaults, automation metadata and parameter
+units are unchanged. Existing patch data, macro mappings, matrix routes
+and kick sample references use the same state schemas. Editor navigation,
+panel expansion and contextual help switches are local to the open editor.
+
+Release 0.6 uses the separate VST3 product `ReverseGhast0.6` and plug-in
+code `R060`. DAW projects retain their existing plug-in identity. Versions
+can coexist, and the 0.6 processor can read the prior serialized patch
+state when that state is transferred to it.

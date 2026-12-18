@@ -339,8 +339,8 @@ namespace
         juce::TabbedComponent* mainTabs = nullptr;
         for (auto* child : editor->getChildren())
             if (auto* tabs = dynamic_cast<juce::TabbedComponent*> (child)) mainTabs = tabs;
-        check (mainTabs != nullptr && mainTabs->getTabNames().contains ("Smart Macros"), "No Smart Macros development page");
-        mainTabs->setCurrentTabIndex (mainTabs->getTabNames().indexOf ("Smart Macros"));
+        check (mainTabs != nullptr && mainTabs->getTabNames().contains ("Macros"), "No Smart Macros development page");
+        mainTabs->setCurrentTabIndex (mainTabs->getTabNames().indexOf ("Macros"));
         auto image = editor->createComponentSnapshot (editor->getLocalBounds());
         check (image.isValid(), "Smart Macro editor snapshot failed");
     }

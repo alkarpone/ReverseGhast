@@ -1,3 +1,51 @@
+# Phase 07.5 checkpoint
+
+## Implementation
+
+- Release 0.6 reorganizes the development editor into Overview, Synthesis,
+  Distortion, EQ & Dynamics, Kick & Bass, Modulation, Macros and Output.
+- Added quick controls, collapsible panels, Advanced settings, parameter
+  search, base-value resets and live destination indicators. Section,
+  module, band and disclosure choices persist while the editor is open.
+- Added a registry for all 534 host parameters, separate help for source,
+  routing, macro and preview controls, a 500 ms hover card and the
+  independently switchable contextual footer.
+- Updated the README, architecture, migration notes and GUI audit.
+  DSP, host parameter IDs and preset serialization were kept intact.
+
+## Verification
+
+- Built Windows x64 Release VST3, Standalone and test executable against
+  the external JUCE checkout at `A:/JUCE`. Both CTest suites passed.
+  The editor suite exercises all host parameters, module and source
+  selectors, disclosure, attachment updates, reset isolation, module
+  rendering at 850 x 495 and an Overview snapshot at 1380 x 760.
+- pluginval strictness 5 checked VST3 loading, opening the editor while
+  processing, parameter automation and state restoration.
+- Installed the final `ReverseGhast0.6.vst3` bundle under the system
+  ReverseGhast VST3 directory alongside 0.5. The built and installed
+  binary SHA-256 both equal
+  `A69F26CD2BBFA56B6EAB2BE7A4F6ABC2712D629562150E1ED19B8DDE58076429`.
+- Live 12.4.17 scanned and instantiated 0.6 on a MIDI track. In its editor,
+  verified the delayed hover card and footer, section navigation,
+  Advanced disclosure, lookup and highlighting of `dist_mid_b_bias`,
+  and resizing to the minimum content size. The host pass exposed a
+  cramped ducking unit and two truncated Overview labels, which were
+  corrected before the final build.
+- Live playback of an automation lane and sidechain audio were outside
+  this smoke check. macOS targets, physical HiDPI and Standalone audio
+  device playback remain unverified.
+
+## Graphify
+
+- Starting graph matched local HEAD at `56bb91c`. Five exploration calls
+  covered graph metadata, editor organization and the dependencies of
+  the main editor, modulation editor and macros. The organization query
+  reported 1,182 rendered context tokens. Total billing tokens are not
+  exposed by the tool.
+- A push to the tracked branch requests indexing. Record the promoted
+  implementation SHA after it becomes available.
+
 # Versioned VST3 deployment checkpoint
 
 - Windows x64 Release built `ReverseGhast_VST3` and `ReverseGhastTests`

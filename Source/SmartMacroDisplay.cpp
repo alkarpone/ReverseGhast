@@ -1,5 +1,6 @@
 #include "SmartMacroDisplay.h"
 #include "CurveCanvas.h"
+#include "EditorHelp.h"
 #include "PluginProcessor.h"
 
 namespace reverseghast
@@ -19,7 +20,6 @@ namespace reverseghast
         void sliderSetup (juce::Slider& slider, const char* name, double low, double high, double step = 0.01)
         {
             slider.setTitle (name);
-            slider.setTooltip (name);
             slider.setSliderStyle (juce::Slider::LinearHorizontal);
             slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 65, 20);
             slider.setRange (low, high, step);
@@ -42,6 +42,9 @@ namespace reverseghast
                 slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 52, 16);
                 slider.setTextValueSuffix ("%");
                 slider.setDoubleClickReturnValue (true, 0);
+                slider.setWantsKeyboardFocus (true);
+                ui::describeParameter (slider, p, specFor (p).label);
+                slider.setTooltip (slider.getTooltip() + " Double-click the knob to reset its base.");
                 for (auto* item : std::array<juce::Component*, 3> { &name, &slider, &effective }) addAndMakeVisible (item);
                 attachment = std::make_unique<Attachment> (state, specFor (p).id, slider);
                 effective.setJustificationType (juce::Justification::centred);
@@ -58,6 +61,8 @@ namespace reverseghast
             void display (const mod::ParameterPreview& value)
             {
                 effective.setText ("Eff. " + juce::String (value.effective, 1) + "%", silent);
+                name.setColour (juce::Label::textColourId, std::abs (value.effective - value.base) > 0.001f
+                    ? juce::Colour (0xff85c8c0) : juce::Colours::whitesmoke);
             }
 
             void resized() override
@@ -72,6 +77,45 @@ namespace reverseghast
             juce::Label name, effective;
             juce::Slider slider;
             std::unique_ptr<Attachment> attachment;
+        };
+
+        class SignatureControls final : public juce::Component, private juce::Timer
+        {
+        public:
+            explicit SignatureControls (PluginProcessor& owner)
+                : base (owner.parameterState()), engine (owner.modulationEngine())
+            {
+                for (int i = 0; i < signatureCount; ++i)
+                {
+                    const auto p = parameter (i);
+                    controls[i] = std::make_unique<MacroControl> (owner.parameterState(), p);
+                    controls[i]->title (specFor (p).label);
+                    addAndMakeVisible (*controls[i]);
+                }
+                startTimerHz (24);
+            }
+
+            void resized() override
+            {
+                auto bounds = getLocalBounds();
+                for (int i = 0; i < signatureCount; ++i)
+                    controls[i]->setBounds (bounds.removeFromLeft (bounds.getWidth() / (signatureCount - i)));
+            }
+
+        private:
+            void timerCallback() override
+            {
+                if (! isShowing()) return;
+                for (int i = 0; i < signatureCount; ++i)
+                {
+                    const auto p = parameter (i);
+                    controls[i]->display (engine.parameterPreview (p, base.readBase (p)));
+                }
+            }
+
+            ParameterReader base;
+            mod::Engine& engine;
+            std::array<std::unique_ptr<MacroControl>, signatureCount> controls;
         };
 
         class MappingEditor final : public juce::Component
@@ -162,6 +206,20 @@ namespace reverseghast
                     show ("Mappings pasted into the selected macro.");
                 };
                 canvas.setTooltip ("Double-click to add a point. Right-click to remove it. Shift-drag to bend a segment.");
+                ui::describe (macros, "Macro to edit", "Select the signature or User macro whose mappings you want to inspect and adjust.");
+                ui::describe (destination, "New mapping destination", "Choose the sound parameter to move with the selected macro, then select Add.");
+                ui::describe (mappings, "Mapping to edit", "Choose an existing destination mapping for this macro.");
+                ui::describe (name, "User macro name", "Name the selected User macro. Its label is saved with the patch.");
+                ui::describe (response, "Response curve", "Choose how quickly the destination moves through the macro sweep. Custom uses the breakpoint graph.");
+                ui::describe (inverted, "Invert", "Reverse the direction of this mapping so raising the macro moves the destination the other way.");
+                ui::describe (bypass, "Bypass mapping", "Pause this mapping while keeping its settings and the macro's other mappings.");
+                ui::describe (octaves, "Octave contribution", "Use pitch-like octave shifts for a frequency destination. Switching units resets the mapping's contribution endpoints.");
+                ui::describe (add, "Add mapping", "Add the selected destination to this macro, up to 12 destinations.");
+                ui::describe (remove, "Remove mapping", "Remove only the selected destination from the macro.");
+                ui::describe (reset, "Factory mapping", "Restore the selected macro's mapping defaults for the current profile.");
+                ui::describe (copy, "Copy mappings", "Copy all mappings for this macro to the system clipboard.");
+                ui::describe (paste, "Paste mappings", "Replace the selected macro's mappings with a compatible group from the clipboard.");
+                ui::describe (canvas, "Macro response curve", "Shape the Custom response. Drag points, double-click to add, right-click to remove or Shift-drag to bend the next segment.");
                 canvas.changed = [this]
                 {
                     const auto shape = curve;
@@ -173,6 +231,12 @@ namespace reverseghast
                 field (3, "Max. contribution", 0, 1, [] (Mapping& m, float x) { m.maximum = x; m.minimum = std::min (x, m.minimum); });
                 field (4, "Destination min.", 0, 1, [] (Mapping& m, float x) { m.lower = std::min (x, m.upper); });
                 field (5, "Destination max.", 0, 1, [] (Mapping& m, float x) { m.upper = std::max (x, m.lower); });
+                ui::describe (sliders[0], "Mapping depth", "Scale the mapping's contribution. Higher depth moves the destination farther. Invert sets its direction.");
+                ui::describe (sliders[1], "Activation (%)", "Increase the macro position the mapping must pass before it starts moving the destination.");
+                ui::describe (sliders[2], "Minimum contribution", "Set the contribution at the start of the active response before applying depth and destination limits.");
+                ui::describe (sliders[3], "Maximum contribution", "Set the contribution at the top of the response before scaling by depth and applying destination limits.");
+                ui::describe (sliders[4], "Destination minimum", "Set the lower destination limit for motion from this mapping.");
+                ui::describe (sliders[5], "Destination maximum", "Set the upper destination limit for motion from this mapping.");
                 sync (true);
             }
 
@@ -397,16 +461,37 @@ namespace reverseghast
                 intensityLabel.setText ("Intensity (%)", silent);
                 sliderSetup (amount, "Randomization amount", 0, 100);
                 sliderSetup (intensity, "Mutation intensity", 0, 100);
+                ui::describe (scope, "Variation scope", "Choose the part of the patch that Randomize and Mutate can change.");
+                ui::describe (degree, "Mutation variation", "Choose the variation size for Mutate. More aggressive settings allow wider jumps.");
+                ui::describe (section, "Section to lock", "Choose a patch section to exclude from randomization and mutations.");
+                ui::describe (parameterLock, "Parameter to lock", "Choose an individual base parameter to protect from generated changes.");
+                ui::describe (seed, "Deterministic seed", "Set the random starting number. Repeat the seed and settings from the same starting patch to reproduce a result.");
+                ui::describe (amount, "Randomization amount (%)", "Increase how far Randomize can move eligible values.");
+                ui::describe (intensity, "Mutation intensity (%)", "Increase the magnitude of the changes Mutate makes to the current patch.");
+                ui::describe (lock, "Lock selected parameter", "Protect the selected parameter from both generation actions.");
+                ui::describe (lockSection, "Lock selected section", "Protect the selected group from both generation actions.");
+                ui::describe (clearLocks, "Clear all locks", "Remove the parameter and section locks from future generation actions.");
+                ui::describe (randomize, "Randomize", "Generate a fresh variation using the selected scope, seed, amount and preserve options.");
+                ui::describe (mutate, "Mutate", "Vary the current patch using the selected scope, intensity, variation size and locks.");
+                ui::describe (a, "Compare A", "Recall the patch captured before the variation.");
+                ui::describe (b, "Compare B", "Recall the generated patch for comparison with A.");
+                ui::describe (undo, "Undo mutation", "Recall the patch state from before the most recent mutation.");
                 scope.onChange = [this] { update ([this] (RandomSettings& r) { r.scope = static_cast<Scope> (scope.getSelectedItemIndex()); }); };
                 degree.onChange = [this] { update ([this] (RandomSettings& r) { r.variation = degree.getSelectedItemIndex(); }); };
                 seed.onReturnKey = seed.onFocusLost = [this] { commitSeed(); };
                 amount.onValueChange = [this] { update ([this] (RandomSettings& r) { r.amount = 0.01f * static_cast<float> (amount.getValue()); }); };
                 intensity.onValueChange = [this] { update ([this] (RandomSettings& r) { r.intensity = 0.01f * static_cast<float> (intensity.getValue()); }); };
                 const std::array names { "Preserve pitch", "Preserve sub", "Preserve rhythm", "Preserve output gain", "Preserve kick" };
+                const std::array help { "Leave oscillator tuning and pitch-envelope parameters outside generation.",
+                    "Protect the dedicated sub controls and the distortion sub-protection settings.",
+                    "Keep envelope timing and rhythmic settings stable when generating.",
+                    "Keep master output base gain at its current setting while generating.",
+                    "Protect the existing kick, routing and ducking settings during generation." };
                 for (size_t i = 0; i < preserve.size(); ++i)
                 {
                     addAndMakeVisible (preserve[i]);
                     preserve[i].setButtonText (names[i]);
+                    ui::describe (preserve[i], names[i], help[i]);
                     preserve[i].onClick = [this, i] { update ([&] (RandomSettings& r) { r.*preserveFlags[i] = preserve[i].getToggleState(); }); };
                 }
                 lock.onClick = [this]
@@ -562,6 +647,8 @@ namespace reverseghast
             {
                 profile.addItemList (profileNames(), 1);
                 profile.setTitle ("Macro profile");
+                ui::describe (profile, "Macro profile", "Replace signature mappings with those of the selected profile. Macro base values, User mappings and DSP parameters stay in place.");
+                ui::describe (neutral, "Zero macro bases", "Reset all 13 macro bases to zero. Mappings and modulator routes are retained, so modulation may still move them.");
                 profile.onChange = [this]
                 {
                     if (profile.getSelectedId() <= 0) return;
@@ -587,8 +674,14 @@ namespace reverseghast
                     addAndMakeVisible (*controls[i]);
                 }
                 tabs.setTabBarDepth (24);
-                tabs.addTab ("Mappings", juce::Colour (0xff303337), &mapping, false);
-                tabs.addTab ("Randomize and Mutate", juce::Colour (0xff303337), &variation, false);
+                mappingView.setViewedComponent (&mapping, false);
+                variationView.setViewedComponent (&variation, false);
+                mappingView.setScrollBarsShown (true, false);
+                variationView.setScrollBarsShown (true, false);
+                tabs.addTab ("Mappings", juce::Colour (0xff303337), &mappingView, false);
+                tabs.addTab ("Randomize and Mutate", juce::Colour (0xff303337), &variationView, false);
+                ui::describeTab (tabs, 0, "Edit response curves, destinations and limits for each macro.");
+                ui::describeTab (tabs, 1, "Generate patch variations, protect settings with locks and compare A and B.");
                 addAndMakeVisible (tabs);
                 addAndMakeVisible (profile);
                 addAndMakeVisible (neutral);
@@ -610,6 +703,10 @@ namespace reverseghast
                     controls[i]->setBounds (knobs.removeFromLeft ((knobs.getWidth() - spacer) / (macroCount - i)));
                 }
                 tabs.setBounds (r);
+                const auto width = std::max (0, r.getWidth() - mappingView.getScrollBarThickness() - 3);
+                const auto height = r.getHeight() - tabs.getTabBarDepth() - 3;
+                mapping.setSize (width, std::max (265, height));
+                variation.setSize (width, std::max (220, height));
             }
 
         private:
@@ -639,6 +736,7 @@ namespace reverseghast
             mod::Engine& engine;
             MappingEditor mapping;
             VariationEditor variation;
+            juce::Viewport mappingView, variationView;
             juce::TabbedComponent tabs;
             juce::ComboBox profile;
             juce::TextButton neutral { "Zero macro bases" };
@@ -646,6 +744,8 @@ namespace reverseghast
             unsigned revision = 0;
         };
     }
+
+    juce::Component* makeSignatureMacroControls (PluginProcessor& processor) { return new SignatureControls (processor); }
 
     juce::Component* makeSmartMacroEditor (PluginProcessor& processor) { return new SmartMacroEditor (processor); }
 }

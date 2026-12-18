@@ -623,65 +623,7 @@ namespace
                      "A MIDI-triggered PRE envelope lost its delay or buildup.");
         }
 
-        std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
-        juce::TabbedComponent* tabs = nullptr;
-        for (auto* child : editor->getChildren())
-            if (auto* tabbed = dynamic_cast<juce::TabbedComponent*> (child))
-                tabs = tabbed;
-        require (tabs != nullptr, "Development editor failed to construct its tabs.");
-        tabs->setCurrentTabIndex (tabs->getTabNames().indexOf ("Distortion"));
-        auto* distortionTabs = dynamic_cast<juce::TabbedComponent*> (tabs->getCurrentContentComponent());
-        require (distortionTabs != nullptr && distortionTabs->getNumTabs() == 8,
-                 "Development editor failed to construct distortion controls.");
-        juce::Image image (juce::Image::ARGB, editor->getWidth(), editor->getHeight(), true);
-        juce::Graphics graphics (image);
-        for (int i = 0; i < distortionTabs->getNumTabs(); ++i)
-        {
-            distortionTabs->setCurrentTabIndex (i);
-            editor->paintEntireComponent (graphics, true);
-        }
-        tabs->setCurrentTabIndex (tabs->getTabNames().indexOf ("Loudness"));
-        auto* loudness = tabs->getCurrentContentComponent();
-        require (loudness != nullptr, "Loudness editor page is missing");
-        auto* modules = dynamic_cast<juce::ComboBox*> (loudness->getChildComponent (0));
-        require (modules != nullptr && modules->getNumItems() == 10, "Loudness module selector is incomplete");
-        for (auto i = 1; i <= 10; ++i)
-        {
-            modules->setSelectedId (i, juce::sendNotificationSync);
-            editor->paintEntireComponent (graphics, true);
-        }
-        tabs->setCurrentTabIndex (tabs->getTabNames().indexOf ("Kick & Bass"));
-        auto* kickPage = tabs->getCurrentContentComponent();
-        require (kickPage != nullptr, "Kick and bass editor page is missing");
-        juce::ComboBox* kickModules = nullptr;
-        for (auto* child : kickPage->getChildren())
-            if (auto* choices = dynamic_cast<juce::ComboBox*> (child))
-                kickModules = choices;
-        require (kickModules != nullptr && kickModules->getNumItems() == 12, "Kick and bass module selector is incomplete");
-        for (auto i = 1; i <= kickModules->getNumItems(); ++i)
-        {
-            kickModules->setSelectedId (i, juce::sendNotificationSync);
-            editor->paintEntireComponent (graphics, true);
-        }
-        tabs->setCurrentTabIndex (tabs->getTabNames().indexOf ("Modulation"));
-        auto* modulation = tabs->getCurrentContentComponent();
-        require (modulation != nullptr, "Modulation editor is missing");
-        juce::ComboBox* section = nullptr;
-        juce::ComboBox* source = nullptr;
-        for (auto* child : modulation->getChildren())
-            if (auto* choices = dynamic_cast<juce::ComboBox*> (child))
-            {
-                if (choices->getNumItems() == 2) section = choices;
-                if (choices->getNumItems() == mod::sourceCount) source = choices;
-            }
-        require (source != nullptr && section != nullptr, "Modulation editor selectors are missing");
-        for (auto i = 1; i <= source->getNumItems(); ++i)
-        {
-            source->setSelectedId (i, juce::sendNotificationSync);
-            editor->paintEntireComponent (graphics, true);
-        }
-        section->setSelectedId (2, juce::sendNotificationSync);
-        editor->paintEntireComponent (graphics, true);
+
     }
 }
 

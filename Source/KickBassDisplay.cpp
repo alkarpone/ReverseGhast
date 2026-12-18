@@ -1,3 +1,4 @@
+#include "EditorHelp.h"
 #include "KickBassDisplay.h"
 
 namespace reverseghast
@@ -33,7 +34,7 @@ namespace reverseghast
 
     DuckCurveEditor::DuckCurveEditor (PluginProcessor& owner) : processor (owner), reader (owner.parameterState())
     {
-        setTitle ("Custom recovery curve");
+        ui::describe (*this, "Custom recovery curve", "Drag the four points to move when and how much bass returns. Set Recovery Curve to Custom to hear the result.");
         startTimerHz (16);
     }
 
@@ -148,7 +149,13 @@ namespace reverseghast
     {
         monitoring.addItemList ({ "Kick & bass", "Kick only", "Bass only", "Combined", "Imported sample" }, 1);
         monitoring.setSelectedId (1, juce::dontSendNotification);
-        monitoring.setTitle ("Waveform monitor");
+        ui::describe (*this, "Kick and bass analysis", "Compare kick and bass waveforms, spectral overlap and ducking levels. Enable Analysis for live readings.");
+        ui::describe (monitoring, "Waveform monitor", "Choose which waveform the plot draws. Combined shows how kick and bass sum. Imported Sample shows the selected sample.");
+        ui::describe (import, "Import kick", "Load a WAV or AIFF for kick preview. The patch stores a reference to the source file.");
+        ui::describe (clear, "Clear imported sample", "Remove the preview sample reference. Synthesized preview remains available.");
+        ui::describe (audition, "Audition kick", "Trigger the preview once using its selected routing, kick type and level.");
+        ui::describe (capture, "Measure phase", "Enable analysis and capture a kick and bass overlap to estimate their phase relationship.");
+        ui::describe (apply, "Apply phase suggestion", "Apply the proposed bass delay and polarity from the last valid capture. Measure again after changing either setting.");
         monitoring.onChange = [this] { repaint(); };
         import.onClick = [this] { chooseSample(); };
         clear.onClick = [this] { processor.kickBass().samples().load ({}); };

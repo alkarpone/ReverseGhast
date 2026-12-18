@@ -11,6 +11,7 @@
 
 void testSynthesis();
 void testDistortion();
+void testDevelopmentEditor();
 
 namespace
 {
@@ -279,6 +280,12 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI initialiseJuce;
     try
     {
+        if (argc > 1 && juce::String (argv[1]) == "--editor")
+        {
+            testDevelopmentEditor();
+            std::cout << "Development editor checks passed.\n";
+            return 0;
+        }
         if (argc > 1 && juce::String (argv[1]) == "--phase04-benchmark")
         {
             benchmarkLoudness();

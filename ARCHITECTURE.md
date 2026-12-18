@@ -5,7 +5,8 @@
 | `CMakeLists.txt` | Owns the JUCE integration, instrument metadata, format targets and CTest registration. |
 | `Source/PluginProcessor.*` | Owns the instrument buses, parameter state, voice and output telemetry. Renders each audio span up to the next MIDI event, then dispatches the event at its sample offset. |
 | `Source/SynthParameters.*` | Defines 534 stable APVTS parameters and reads cached atomics for the instrument and downstream engines. |
-| `Source/PluginEditor.*` and `Source/KickBassDisplay.*` | Provide the development controls, editable recovery curve, processing and phase meters, and waveform and spectrum displays. |
+| `Source/PluginEditor.*` and `Source/KickBassDisplay.*` | Provide section navigation, parameter panels, editable recovery, processing meters and analysis displays. |
+| `Source/EditorHelp.*` | Supplies parameter and modulator help and shared editor metadata. |
 | `Source/FactoryPatches.*` | Applies 44 complete parameter sets, including 15 Smart Macro setups. Each starts from the same defaults and applies its own overrides. |
 | `Source/Modulation.*` | Owns the destination registry, matrix, modulation state and telemetry. |
 | `Source/SmartMacros.*` and `Source/SmartMacroDisplay.*` | Define macro mappings, profiles, preset data and the Smart Macros development page. |
@@ -20,10 +21,28 @@
 The shared CMake target is `ReverseGhast`. JUCE builds `ReverseGhast_VST3` and
 `ReverseGhast_Standalone` on Windows and macOS, and `ReverseGhast_AU` on
 macOS. The manufacturer code is `RgAu`. The release version determines the
-product name, plug-in code and bundle ID. Version 0.5 uses `ReverseGhast0.5`,
-`R050` and `com.alkarpone.reverseghast.v050`. The AU uses the Music Device
+product name, plug-in code and bundle ID. Version 0.6 uses `ReverseGhast0.6`,
+`R060` and `com.alkarpone.reverseghast.v060`. The AU uses the Music Device
 type. Windows deployment copies each version to its own VST3 bundle in the
 configured destination.
+
+## Editor navigation and help
+
+The development editor owns the section and module selections, viewport
+positions and disclosure state for its lifetime. Each parameter row uses
+its original APVTS attachment, including the duplicate quick controls in
+Overview. Macro knobs share the same base parameters across Overview and
+Macros. Search is built from parameter specifications and selects the
+corresponding section, panel and control.
+
+Editor metadata links contextual help to a parameter ID, where applicable.
+The message thread reads base values and published effective previews.
+When the modulation configuration revision changes, it builds the set of
+assigned destinations from an editable configuration copy. Audio-thread
+DSP and parameter state formats are independent of editor preferences.
+JUCE exposes automation eligibility and optional host parameter actions.
+The editor cannot infer existing automation lanes or their playback state
+through this interface.
 
 ## Synthesis and routing
 
