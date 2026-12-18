@@ -198,6 +198,9 @@ namespace reverseghast
 #undef LP_NUM
 #undef LP_TOGGLE
 #undef LP_CHOICE
+        macroMass, macroRage, macroSubForce, macroGrind, macroPressure,
+        macroWidth, macroDarkness, macroPunch, macroDestruct,
+        macroUser1, macroUser2, macroUser3, macroUser4,
         count
     };
 
@@ -205,7 +208,7 @@ namespace reverseghast
         eq, eq1, eq2, eq3, eq4, eq5, eq6, eq7, eq8,
         dyn1, dyn2, dyn3, dyn4, dyn5, dyn6, dyn7, dyn8,
         resonance, multiband, mbL, mbM, mbH, transient, glue, exciter, imager, clipper, limiter,
-        kDetect, kShape, kCurve, kAdaptive, kBands, kLow, kMid, kHigh, kSpectrum, kPhase, kPreview, kSample };
+        kDetect, kShape, kCurve, kAdaptive, kBands, kLow, kMid, kHigh, kSpectrum, kPhase, kPreview, kSample, macro };
     enum class ControlKind
     {
         number, wave, subWave, toggle, curve, time, division, filter, voice, priority, glide,
@@ -232,6 +235,7 @@ namespace reverseghast
     juce::StringArray choicesFor (ControlKind);
     juce::AudioProcessorValueTreeState::ParameterLayout makeParameterLayout();
     juce::ValueTree completeParameterState (juce::ValueTree);
+    void applyParameterValues (juce::AudioProcessorValueTreeState&, const std::array<float, parameterCount>&);
 
     namespace mod { class Engine; }
 

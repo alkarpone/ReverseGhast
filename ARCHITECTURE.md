@@ -4,10 +4,12 @@
 | --- | --- |
 | `CMakeLists.txt` | Owns the JUCE integration, instrument metadata, format targets and CTest registration. |
 | `Source/PluginProcessor.*` | Owns the instrument buses, parameter state, voice and output telemetry. Renders each audio span up to the next MIDI event, then dispatches the event at its sample offset. |
-| `Source/SynthParameters.*` | Defines 521 stable APVTS parameters and reads cached atomics for the instrument and downstream engines. |
+| `Source/SynthParameters.*` | Defines 534 stable APVTS parameters and reads cached atomics for the instrument and downstream engines. |
 | `Source/PluginEditor.*` and `Source/KickBassDisplay.*` | Provide the development controls, editable recovery curve, processing and phase meters, and waveform and spectrum displays. |
-| `Source/FactoryPatches.*` | Applies 29 complete parameter sets, including six with modulation. Each starts from the same defaults and applies its own overrides. |
+| `Source/FactoryPatches.*` | Applies 44 complete parameter sets, including 15 Smart Macro setups. Each starts from the same defaults and applies its own overrides. |
 | `Source/Modulation.*` | Owns the destination registry, matrix, modulation state and telemetry. |
+| `Source/SmartMacros.*` and `Source/SmartMacroDisplay.*` | Define macro mappings, profiles, preset data and the Smart Macros development page. |
+| `Source/PatchVariation.*` | Applies seeded changes and manages the per-instance mutation and A/B history outside audio processing. |
 | `Source/DSP/Kick*.{h,cpp}` | Owns detection, PPQ timing, kick preview, alignment, ducking and asynchronous dual-signal analysis. |
 | `Source/DSP/DistortionEngine.*` | Owns pre/post tone shaping, matched crossover paths, distortion stages, sub protection, oversampling and output transport. |
 | `Source/DSP/LoudnessEngine.*` | Owns Phase 04 processing order, sub alignment, sample transport and output telemetry. |
@@ -249,9 +251,10 @@ produce silence until the file can be loaded again.
 
 ## Internal modulation
 
-Phase 06 adds 20 sources, 298 routable destinations and 64 fixed-capacity routes. `mod::Config`
-owns the editable settings and stable route IDs. The state root keeps
-its 521 existing host parameters and adds a versioned `Modulation`
+Phase 06 adds 20 sources, 298 DSP destinations and 64 fixed-capacity routes.
+Phase 07 adds 13 macro destinations to that registry. `mod::Config`
+owns the editable settings and stable route IDs. The state root has
+534 host parameters and a versioned `Modulation`
 child, addressed by source and APVTS parameter IDs. Missing or unsupported
 versions load defaults and an empty matrix. Invalid routes are dropped
 and duplicate IDs are ignored. A route made unsafe by editing its
@@ -263,7 +266,7 @@ for each host block. Writers are serialized outside the callback.
 | Registry class | Destinations and behavior |
 | --- | --- |
 | Audio (17) | A and B level, fine tune, phase, pulse width, unison detune and spread, sub level and phase, main/sub kick phase offsets and master output. Per-sample offsets add to the existing oscillator and gain ramps with a 0.25 ms slew on the modulation itself. |
-| Control (271) | Remaining applicable continuous synth, distortion, parametric/dynamic EQ, resonance, compressor, transient, exciter, imaging, clipper, limiter and kick settings. This includes crossover targets, filter cutoff and resonance, distortion drive/shape/bias/mix/gain, sub protection, multiband ducking, spectral amount and phase fine delay. Targets update every 64 samples. Existing per-module ramps, coefficient intervals and ordered crossovers interpolate or bound changes. |
+| Control (284) | Remaining applicable continuous synth, distortion, parametric/dynamic EQ, resonance, compressor, transient, exciter, imaging, clipper and kick settings, and the 13 macro inputs. This includes crossover targets, filter cutoff and resonance, distortion drive/shape/bias/mix/gain, sub protection, multiband ducking, spectral amount and phase fine delay. Targets update every 64 samples. Existing per-module ramps, coefficient intervals and ordered crossovers interpolate or bound changes. |
 | Event (10) | Reverse envelope delay/rise/hold/fade/release, separate sub rise/release, pitch envelope delay/duration and voice glide. The voice samples these at note or rhythmic trigger boundaries and samples release timing on release. Fixed and adaptive kick shaper timing uses the latest control target at a kick trigger. Synced voice envelopes add timing modulation as an offset in milliseconds to their division. |
 | Automation only (44) | Octave, semitone, unison voice count and kick note are discrete. All other Kick Detection, Kick Preview and sample settings can change trigger generation or source playback. Kick recovery point coordinates and spectral/resonance analysis bounds define shared ordered shapes or worker bands. Limiter lookahead changes the detector's delay tap. |
 | Non-modulatable (179) | Discrete options and toggles control topology, routing, bypass, envelopes or timing modes. Kick phase capture HP/LP/window are analysis controls. Bus layout, allocation, oversampling and DSP hierarchy cannot be modulation destinations. |
@@ -294,8 +297,8 @@ block length. Sidechain reads the original input and preview reads its
 internal waveform before audible mixing. A disconnected bus or unavailable
 preview file yields zero contribution even for inverted followers.
 Internal follower destinations must lie downstream of the detector tap.
-Sources only target DSP parameters, and a route multiplier reads a source
-directly. The matrix never evaluates recursively.
+Sources target DSP parameters or a macro input. A route multiplier reads
+a source directly. The matrix never evaluates recursively.
 
 Kick retrigger follows the selected Kick & Bass trigger source. Host clock sources use PPQ for tempo sync and detect starts, locates and
 loop wraps. Host-retriggered Hz sources reset their local phase at those
@@ -306,3 +309,90 @@ channel values. Pitch bend is available to routes without altering the
 original oscillator pitch behavior. Visualization publishes source position
 and output plus a base/effective/range and signed contribution snapshot.
 The development editor polls that data without audio-thread GUI access.
+
+## Smart Macro evaluation
+
+The nine signature and four user controls are 0–100% APVTS parameters.
+Each macro has 12 fixed mapping slots. A mapping addresses a registered
+continuous DSP parameter by ID. Audio, control and event destinations
+retain their original DSP update rates. Macro-to-macro edges, structural
+switches, topology changes and automation-only destinations are outside
+the mapping registry. The original matrix may target a macro with any
+source or multiplier whose tap precedes every enabled destination of
+that macro. Mapping, profile or detector edits recheck those dependencies
+and suspend unsafe routes until the route becomes valid again.
+
+1. The host writes base parameters through APVTS. At each block boundary,
+   the engine pins one immutable snapshot containing both the matrix and
+   macros. The control grid runs continuously across host block boundaries
+   while control work is active.
+2. The existing source bank advances for active routes. On the control
+   grid, the matrix evaluates incoming routes to each macro first. The
+   macro input is its host base plus those routes, clamped to 0–100%.
+3. Downstream macro targets are calculated from each destination's current
+   APVTS base. The activation threshold maps the remaining travel to 0–1.
+   The route then uses linear, cubic, logarithmic, smoothstep or a custom
+   breakpoint response. Depth supplies signed polarity and scaling. The
+   optional minimum contribution blends in continuously from zero. Endpoint
+   amounts are in the destination's native units, or octaves for frequency.
+   A directional limit prevents a mapping from pulling an already-outside
+   base back toward its authored range.
+4. Signed mapping contributions sum in fixed macro and slot order. The
+   furthest active boundary in each direction and the destination's
+   aggregate budget cap the sum. Frequency contributions from macros are
+   summed in Hz after each mapping's optional octave conversion. The
+   engine slews continuous macro offsets over a 12 ms time constant and
+   adds them to the direct matrix result. Direct normalized frequency
+   routes retain their octave sum before additive offsets. The final
+   result is clamped to the registry range and enters the existing
+   DSP ramps. Audio destinations interpolate at sample rate. Event
+   destinations evaluate with the latest macro input at the scheduled
+   note or rhythmic event. Kick Shaper timing still latches on a kick.
+5. The processor reads effective values from the same existing parameter
+   reader and oscillator modulation inputs. Internal changes never write
+   back to APVTS. Zero inputs and inactive mappings contribute exactly
+   zero. On profile changes, shared destinations slew to new offsets
+   and removed continuous destinations ramp out.
+
+The matrix publisher compiles chains of active mappings by destination
+into the existing three snapshot slots. Callback storage and telemetry
+are fixed-size. A macro with a zero base and no active incoming route
+sleeps after any remaining offsets decay. The editor reads atomics for
+base/effective values, direct signed contributions and the aggregate macro
+contribution. The exciter records coefficient changes at their exact
+input offsets and reapplies them at those offsets in its downstream
+filter loop. This keeps modulated tone independent of chunk size.
+
+| Macro | Classic Hardstyle mapping emphasis and representative limits |
+| --- | --- |
+| MASS | Up to +2.2 dB post low shelf and +1.7 dB on the 220 Hz EQ band, modest low and mid drive, parallel mid compression and harmonic excitation. Master trim moves down up to 1.4 dB. |
+| RAGE | Low-threshold logarithmic mid drive, rising high drive, later Mid B mix and fold shape, exciter drive and clip input. Clip input begins at 55%. |
+| SUB FORCE | Up to +17 points of sub level with a 58% mapping ceiling, mild clean-sub saturation, more overlap attenuation, less main-bass low output and low-band side energy. |
+| GRIND | Mid B bias, shape and mix, a focused post-distortion bell and late High B texture. The patch can assign High B to bitcrush or sample-rate reduction. |
+| PRESSURE | Lower mid/high and glue thresholds, higher mid/glue ratios, bounded parallel blends and slightly lower clip threshold. Dry attack and reverse buildup continue through the parallel paths. |
+| WIDTH | Increases oscillator spread, mid/high side width, and limited decorrelation and M/S balance. The low side narrows and the dedicated mono sub stays outside the imager. |
+| DARKNESS | Oscillator cutoff drops up to 1.8 octaves, the high shelf cuts up to 7 dB, and high excitation and distortion shape recede. A modest mid boost maintains definition. |
+| PUNCH | Reverse peak shaping, less transient sustain, slower compressor attacks and faster kick-ducking attack on the next trigger. Voice envelope durations and divisions are preserved. |
+| DESTRUCT | Cubic drive and shaping, progressively later bias, fold and High B texture, global wet drive and clip input. A bounded master reduction and the existing clipper/limiter provide headroom. |
+
+Profile variants keep the signature roles. Modern Hardtechno adds stronger
+upper-mid drive and kick depth. Industrial emphasizes bias and global
+shaping. Dark Warehouse adds darker cutoff, restrained decorrelation and
+slower glue release. Clean and Heavy increases overlap protection and
+restrains the most destructive texture. Experimental uses a custom GRIND
+curve and adds late global asymmetry. The source mapping table in
+`SmartMacros.cpp` specifies the individual thresholds, depth, range
+and curves. Profiles update signature lists without changing the user
+lists or parameter bases.
+
+Randomization and mutation work outside the callback. Their curated
+palette uses triangular distributions with more weight near the centre,
+and logarithmic sampling for frequency and wide timing ranges. Mutation
+adds a bounded triangular displacement from the current patch. Scope
+locks, parameter locks and preserve switches also filter eligible modulator
+routes and their downstream macro destinations. Macro safety offsets can
+still reduce master gain or narrow the low side while the matching base
+parameters stay fixed. Explicit locks take precedence. Existing algorithms
+and routing stay selected during generation. The original distortion gain
+matcher, bounded macro trims and final output processors handle gain. A/B
+and one-step mutation history stay in the current plugin session.

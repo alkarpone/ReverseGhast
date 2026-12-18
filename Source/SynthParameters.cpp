@@ -199,6 +199,19 @@ namespace reverseghast
 #define LP_CHOICE(N, G, ID, NAME, K, D) { Group::G, ID, NAME, Kind::K, D },
 #include "LoudnessParameterList.inc"
 #include "KickParameterList.inc"
+LP_NUM(macroMass, macro, "macro_mass", "MASS", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroRage, macro, "macro_rage", "RAGE", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroSubForce, macro, "macro_sub_force", "SUB FORCE", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroGrind, macro, "macro_grind", "GRIND", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroPressure, macro, "macro_pressure", "PRESSURE", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroWidth, macro, "macro_width", "WIDTH", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroDarkness, macro, "macro_darkness", "DARKNESS", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroPunch, macro, "macro_punch", "PUNCH", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroDestruct, macro, "macro_destruct", "DESTRUCT", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroUser1, macro, "macro_user_1", "User 1", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroUser2, macro, "macro_user_2", "User 2", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroUser3, macro, "macro_user_3", "User 3", 0, "%", 0, 100, 0.01f, 0)
+LP_NUM(macroUser4, macro, "macro_user_4", "User 4", 0, "%", 0, 100, 0.01f, 0)
 #undef LP_NUM
 #undef LP_TOGGLE
 #undef LP_CHOICE
@@ -216,6 +229,7 @@ namespace reverseghast
         switch (group)
         {
             case Group::oscA:   return "Oscillator A";
+            case Group::macro:  return "Smart Macro";
             case Group::oscB:   return "Oscillator B";
             case Group::sub:    return "Sub";
             case Group::amp:    return "Reverse Envelope";
@@ -325,7 +339,7 @@ namespace reverseghast
         juce::AudioProcessorValueTreeState::ParameterLayout layout;
         for (const auto& spec : specs)
         {
-            const auto version = spec.group >= Group::kDetect ? 4 : spec.group >= Group::eq ? 3
+            const auto version = spec.group == Group::macro ? 5 : spec.group >= Group::kDetect ? 4 : spec.group >= Group::eq ? 3
                                : spec.group >= Group::distortion ? 2 : 1;
             const juce::ParameterID id { spec.id, version };
             const auto name = juce::String (groupName (spec.group)) + " " + spec.label;
@@ -368,6 +382,19 @@ namespace reverseghast
                 child.setProperty ("value", spec.initial, nullptr);
         }
         return state;
+    }
+
+    void applyParameterValues (juce::AudioProcessorValueTreeState& state, const std::array<float, parameterCount>& values)
+    {
+        for (size_t i = 0; i < values.size(); ++i)
+        {
+            auto* p = state.getParameter (specs[i].id);
+            const auto normalized = p->convertTo0to1 (values[i]);
+            if (p->getValue() == normalized) continue;
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (normalized);
+            p->endChangeGesture();
+        }
     }
 
     ParameterReader::ParameterReader (juce::AudioProcessorValueTreeState& state)

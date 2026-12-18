@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Modulation.h"
+#include "PatchVariation.h"
 #include "DSP/MeteringData.h"
 #include "DSP/LoudnessEngine.h"
 #include "DSP/MonoVoice.h"
@@ -47,6 +48,7 @@ namespace reverseghast
         double tempo() const noexcept { return currentTempo.load (std::memory_order_relaxed); }
         dsp::KickBassEngine& kickBass() noexcept { return kick; }
         mod::Engine& modulationEngine() noexcept { return modulation; }
+        smart::PatchVariation& patchVariation() noexcept { return variation; }
 
     private:
         struct Vst3Extensions final : juce::VST3ClientExtensions
@@ -56,6 +58,7 @@ namespace reverseghast
         juce::AudioProcessorValueTreeState parameters;
         ParameterReader parameterReader;
         mod::Engine modulation;
+        smart::PatchVariation variation { *this };
         static_assert (mod::Engine::tapDelay >= dsp::DistortionEngine::chunkSize);
         mod::SourceBank::Taps detectorTaps {};
         std::array<dsp::Stereo, mod::Engine::tapDelay> distortedTap {}, processedTap {};

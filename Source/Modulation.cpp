@@ -21,6 +21,7 @@ namespace reverseghast::mod
                         : group <= G::limiter ? Target::loudness : Target::kick;
             if (group == G::clipper || group == G::limiter) target = Target::output;
             if (p == P::kPhase || p == P::kSubPhase) target = Target::voice;
+            if (smart::isMacro (p)) target = Target::macro;
             auto update = Update::control;
             const char* reason = "";
             if (spec.kind != ControlKind::number)
@@ -147,7 +148,18 @@ namespace reverseghast::mod
             || static_cast<size_t> (r.destination) >= parameterCount)
             return false;
         const auto& d = destination (r.destination);
-        return d.routable() && allowed (sources, r.source, d) && allowed (sources, r.multiplier, d);
+        if (! d.routable()) return false;
+        if (! smart::isMacro (r.destination))
+            return allowed (sources, r.source, d) && allowed (sources, r.multiplier, d);
+
+        for (const auto& mapping : smartMacros.mappings[smart::indexOf (r.destination)])
+            if (mapping.active() && smart::canMap (mapping.destination))
+            {
+                const auto& target = destination (mapping.destination);
+                if (! allowed (sources, r.source, target) || ! allowed (sources, r.multiplier, target))
+                    return false;
+            }
+        return true;
     }
 
     Route* Config::find (int id) noexcept
@@ -187,6 +199,7 @@ namespace reverseghast::mod
 
     void Config::sanitize()
     {
+        smartMacros.sanitize();
         ClampFields clamp;
         for (int i = 0; i < sourceCount; ++i)
         {
@@ -335,6 +348,23 @@ namespace reverseghast::mod
     {
         counts = {};
         sourceMask = tapMask = 0;
+        mappedMacros = routedMacros = 0;
+        mappedCount = 0;
+        mappingHeads.fill (-1);
+        mappingMasks.fill (0);
+        for (int macro = smart::macroCount - 1; macro >= 0; --macro)
+            for (int i = smart::mappingCapacity - 1; i >= 0; --i)
+            {
+                const auto& m = config.smartMacros.mappings[macro][i];
+                if (! m.active()) continue;
+                const auto key = static_cast<size_t> (m.destination);
+                const auto entry = macro * smart::mappingCapacity + i;
+                if (mappingHeads[key] < 0) mapped[mappedCount++] = m.destination;
+                mappingNext[entry] = mappingHeads[key];
+                mappingHeads[key] = entry;
+                mappingMasks[key] |= 1u << macro;
+                mappedMacros |= 1u << macro;
+            }
         for (int i = 0; i < stepFirst; ++i) tables[i].compile (*config.sources.curveFor (i));
         if (config.bypass) return;
 
@@ -345,6 +375,7 @@ namespace reverseghast::mod
             const auto& r = config.routes[i];
             if (r.id == 0 || ! r.enabled || r.bypass || r.depth == 0 || ! config.accepts (r))
                 continue;
+            if (smart::isMacro (r.destination)) routedMacros |= 1u << smart::indexOf (r.destination);
             const auto mode = static_cast<int> (destination (r.destination).update);
             auto& index = localIndex[static_cast<size_t> (r.destination)];
             if (index < 0)
@@ -365,10 +396,10 @@ namespace reverseghast::mod
         }
     }
 
-    Engine::Engine()
+    Engine::Engine() : slots (std::make_unique<std::array<Snapshot, 3>>())
     {
         (void) destinations(); // Force initialization outside the audio thread.
-        slots[0].compile();
+        (*slots)[0].compile();
     }
 
     void Engine::replace (Config config, bool resetPlayback)
@@ -377,7 +408,7 @@ namespace reverseghast::mod
         const std::lock_guard<std::mutex> guard (writer);
         editable = config;
         configVersion.fetch_add (1, std::memory_order_relaxed);
-        auto& next = slots[writeSlot];
+        auto& next = (*slots)[writeSlot];
         next.config = config;
         if (resetPlayback) ++revision;
         next.revision = revision;
@@ -392,11 +423,20 @@ namespace reverseghast::mod
         return editable;
     }
 
+    void Engine::setRandomSettings (smart::RandomSettings settings)
+    {
+        const std::lock_guard<std::mutex> guard (writer);
+        settings.sanitize();
+        editable.smartMacros.random = settings;
+        configVersion.fetch_add (1, std::memory_order_relaxed);
+    }
+
     void Engine::prepare (double sampleRate) noexcept
     {
         rate = sampleRate;
         audioSlew = dsp::coefficient (rate, 0.25f);
         controlSlew = dsp::coefficient (rate / controlInterval, 1.25f);
+        macroSlew = { dsp::coefficient (rate, 12.0f), dsp::coefficient (rate / controlInterval, 12.0f), 1.0f };
         reset();
     }
 
@@ -405,6 +445,7 @@ namespace reverseghast::mod
         sources.reset (rate);
         values = {};
         activeCount = {};
+        liveMacros = 0;
         for (auto& v : visual) v.active.store (false, std::memory_order_relaxed);
         coefficientsDirty = true;
     }
@@ -428,12 +469,30 @@ namespace reverseghast::mod
                 targetActive[static_cast<int> (destination (p).target)] |= mode == static_cast<int> (Update::control);
             }
         }
+        for (int i = 0; i < current().mappedCount; ++i)
+        {
+            const auto p = current().mapped[i];
+            const auto k = static_cast<size_t> (p);
+            if ((current().mappingMasks[k] & liveMacros) == 0)
+            {
+                values[k].macroGoal = 0;
+                continue;
+            }
+            if (routed[k]) continue;
+            routed[k] = true;
+            const auto& d = destination (p);
+            const auto mode = static_cast<int> (d.update);
+            active[mode][activeCount[mode]++] = p;
+            targetActive[static_cast<int> (d.target)] |= d.update == Update::control;
+        }
         // Keep removed continuous destinations alive while their offset decays.
         for (const auto& d : destinations())
         {
             const auto k = static_cast<size_t> (d.parameter);
+            if ((current().mappingMasks[k] & liveMacros) == 0)
+                values[k].macroGoal = 0;
             if (routed[k]) continue;
-            if (values[k].offset == 0 || ! d.routable())
+            if ((values[k].offset == 0 && values[k].macroOffset == 0) || ! d.routable())
             {
                 visual[k].active.store (false, std::memory_order_relaxed);
                 continue;
@@ -451,7 +510,7 @@ namespace reverseghast::mod
         }
     }
 
-    void Engine::begin (const dsp::KickClock& clock) noexcept
+    void Engine::begin (const dsp::KickClock& clock, const ParameterReader* reader) noexcept
     {
         if (middle.load (std::memory_order_acquire) & dirty)
         {
@@ -463,7 +522,16 @@ namespace reverseghast::mod
             sources.reset (rate);
             readRevision = current().revision;
         }
-        if (coefficientsDirty || fading) buildActiveLists();
+        auto maskForMacros = current().routedMacros;
+        if (reader != nullptr && current().mappedMacros != 0)
+            for (int i = 0; i < smart::macroCount; ++i)
+                if ((current().mappedMacros & (1u << i)) != 0
+                    && (reader->readBase (smart::parameter (i)) != 0 || delta (smart::parameter (i)) != 0))
+                    maskForMacros |= 1u << i;
+        maskForMacros &= current().mappedMacros;
+        const auto changedMacros = maskForMacros != liveMacros;
+        liveMacros = maskForMacros;
+        if (coefficientsDirty || fading || changedMacros) buildActiveLists();
         auto mask = current().sourceMask;
         tapMask = current().tapMask;
         const auto preview = previewSource.load (std::memory_order_relaxed);
@@ -513,58 +581,127 @@ namespace reverseghast::mod
         return std::copysign (bend (std::abs (x), route.curve), x) * scale * route.depth;
     }
 
+    std::array<float, smart::macroCount> Engine::macroValues (const ParameterReader& reader) const noexcept
+    {
+        std::array<float, smart::macroCount> result {};
+        for (int i = 0; i < smart::macroCount; ++i)
+            if ((liveMacros & (1u << i)) != 0)
+            {
+                const auto p = smart::parameter (i);
+                result[i] = 0.01f * effective (p, std::clamp (reader.readBase (p), 0.0f, 100.0f));
+            }
+        return result;
+    }
+
+    float Engine::macroGoal (Param p, float base, const std::array<float, smart::macroCount>& macros) const noexcept
+    {
+        const auto key = static_cast<size_t> (p);
+        if ((current().mappingMasks[key] & liveMacros) == 0) return 0;
+        const auto& d = destination (p);
+        base = bounded (base, d.min, d.max, specFor (p).initial);
+        float sum = 0, low = 0, high = 0;
+        for (auto entry = current().mappingHeads[key]; entry >= 0; entry = current().mappingNext[entry])
+        {
+            const auto macro = entry / smart::mappingCapacity;
+            const auto& m = current().config.smartMacros.mappings[macro][entry % smart::mappingCapacity];
+            const auto offset = m.contribution (macros[macro], base);
+            if (offset > 0) high = std::max (high, m.upper - base);
+            if (offset < 0) low = std::min (low, m.lower - base);
+            sum += offset;
+        }
+        return smart::limitSum (p, base, std::clamp (sum, low, high));
+    }
+
     void Engine::evaluate (Update update, const ParameterReader& reader) noexcept
     {
         const auto mode = static_cast<int> (update);
         const auto slew = update == Update::audio ? audioSlew : update == Update::control ? controlSlew : 1.0f;
+        if (update == Update::control)
+        {
+            for (int i = 0; i < smart::macroCount; ++i)
+            {
+                const auto p = smart::parameter (i);
+                if (routed[static_cast<size_t> (p)] || values[static_cast<size_t> (p)].offset != 0)
+                    evaluateParameter (p, mode, slew, reader);
+            }
+            if (liveMacros != 0)
+            {
+                const auto macros = macroValues (reader);
+                for (int i = 0; i < current().mappedCount; ++i)
+                {
+                    const auto p = current().mapped[i];
+                    if ((current().mappingMasks[static_cast<size_t> (p)] & liveMacros) != 0
+                        && destination (p).update != Update::event)
+                        values[static_cast<size_t> (p)].macroGoal = macroGoal (p, reader.readBase (p), macros);
+                }
+            }
+        }
+        std::array<float, smart::macroCount> latched {};
+        if (update == Update::event && liveMacros != 0) latched = macroValues (reader);
         for (int i = 0; i < activeCount[mode]; ++i)
         {
             const auto p = active[mode][i];
-            const auto index = static_cast<size_t> (p);
-            const auto& d = destination (p);
-            const auto base = bounded (reader.readBase (p), d.min, d.max, specFor (p).initial);
-            auto& out = values[index];
-            auto positive = 0.0f, negative = 0.0f, octaves = 0.0f, direct = 0.0f;
-            const auto j = groupIndex[mode][index];
-            if (j >= 0)
-            {
-                const auto& group = current().groups[mode][j];
-                for (int r = 0; r < group.count; ++r)
-                {
-                    const auto& route = current().config.routes[group.routes[r]];
-                    const auto amount = contribution (route);
-                    if (d.logarithmic && route.domain == Domain::normalized)
-                    {
-                        const auto pitch = amount * d.span;
-                        const auto change = base * std::expm1 (0.69314718056f * pitch);
-                        octaves += pitch;
-                        positive += std::max (0.0f, change);
-                        negative += std::min (0.0f, change);
-                    }
-                    else
-                    {
-                        const auto change = amount * (d.logarithmic ? std::min (2000.0f, 0.25f * (d.max - d.min)) : d.span);
-                        direct += change;
-                        positive += std::max (0.0f, change);
-                        negative += std::min (0.0f, change);
-                    }
-                }
-            }
-
-            // Add normalized frequency routes in octaves before the linear Hz offset.
-            const auto total = d.logarithmic ? base * std::expm1 (0.69314718056f * std::clamp (octaves, -20.0f, 20.0f)) + direct
-                                            : positive + negative;
-            const auto goal = std::clamp (total, d.min - base, d.max - base);
-            out.offset += slew * (goal - out.offset);
-            if (std::abs (out.offset) < 1.0e-6f) out.offset = 0;
-            out.actualBase = base;
-            out.actualEffective = std::clamp (base + out.offset, d.min, d.max);
-            out.positive = positive;
-            out.negative = negative;
+            if (smart::isMacro (p)) continue;
+            if (update == Update::event)
+                values[static_cast<size_t> (p)].macroGoal = macroGoal (p, reader.readBase (p), latched);
+            evaluateParameter (p, mode, slew, reader);
         }
     }
 
-    bool Engine::any (Update u) const noexcept { return activeCount[static_cast<int> (u)] != 0; }
+    void Engine::evaluateParameter (Param p, int mode, float slew, const ParameterReader& reader) noexcept
+    {
+        const auto index = static_cast<size_t> (p);
+        const auto& d = destination (p);
+        const auto base = bounded (reader.readBase (p), d.min, d.max, specFor (p).initial);
+        auto& out = values[index];
+        auto positive = 0.0f, negative = 0.0f, octaves = 0.0f, direct = 0.0f;
+        const auto j = groupIndex[mode][index];
+        if (j >= 0)
+        {
+            const auto& group = current().groups[mode][j];
+            for (int r = 0; r < group.count; ++r)
+            {
+                const auto& route = current().config.routes[group.routes[r]];
+                const auto amount = contribution (route);
+                if (d.logarithmic && route.domain == Domain::normalized)
+                {
+                    const auto pitch = amount * d.span;
+                    const auto change = base * std::expm1 (0.69314718056f * pitch);
+                    octaves += pitch;
+                    positive += std::max (0.0f, change);
+                    negative += std::min (0.0f, change);
+                }
+                else
+                {
+                    const auto change = amount * (d.logarithmic ? std::min (2000.0f, 0.25f * (d.max - d.min)) : d.span);
+                    direct += change;
+                    positive += std::max (0.0f, change);
+                    negative += std::min (0.0f, change);
+                }
+            }
+        }
+
+        // Add normalized frequency routes in octaves before the linear Hz offset.
+        const auto total = d.logarithmic ? base * std::expm1 (0.69314718056f * std::clamp (octaves, -20.0f, 20.0f)) + direct
+                                        : positive + negative;
+        if (out.macroOffset != out.macroGoal)
+        {
+            out.macroOffset += macroSlew[mode] * (out.macroGoal - out.macroOffset);
+            if (std::abs (out.macroOffset - out.macroGoal) < 1.0e-5f) out.macroOffset = out.macroGoal;
+        }
+        const auto goal = std::clamp (total + out.macroOffset, d.min - base, d.max - base);
+        out.offset += slew * (goal - out.offset);
+        if (std::abs (out.offset) < 1.0e-6f) out.offset = 0;
+        out.actualBase = base;
+        out.actualEffective = std::clamp (base + out.offset, d.min, d.max);
+        out.positive = positive;
+        out.negative = negative;
+    }
+
+    bool Engine::any (Update u) const noexcept
+    {
+        return activeCount[static_cast<int> (u)] != 0 || (u == Update::control && liveMacros != 0);
+    }
     bool Engine::changes (Target target) const noexcept { return targetActive[static_cast<int> (target)]; }
     bool Engine::needs (Tap tap) const noexcept { return (tapMask & (1u << static_cast<int> (tap))) != 0; }
     bool Engine::targets (Param p) const noexcept { return routed[static_cast<size_t> (p)]; }
@@ -589,6 +726,7 @@ namespace reverseghast::mod
                 out.effective.store (in.actualEffective, std::memory_order_relaxed);
                 out.positive.store (in.positive, std::memory_order_relaxed);
                 out.negative.store (in.negative, std::memory_order_relaxed);
+                out.macro.store (in.macroOffset, std::memory_order_relaxed);
                 out.active.store (routed[k] || in.offset != 0, std::memory_order_relaxed);
             }
         const auto all = sourceMask | lastSourceMask;
@@ -614,6 +752,7 @@ namespace reverseghast::mod
         if (! v.active.load (std::memory_order_relaxed))
             return { base, base, d.min, d.max, 0, 0 };
         return { v.base.load (std::memory_order_relaxed), v.effective.load (std::memory_order_relaxed),
-                 d.min, d.max, v.positive.load (std::memory_order_relaxed), v.negative.load (std::memory_order_relaxed) };
+                 d.min, d.max, v.positive.load (std::memory_order_relaxed), v.negative.load (std::memory_order_relaxed),
+                 v.macro.load (std::memory_order_relaxed) };
     }
 }

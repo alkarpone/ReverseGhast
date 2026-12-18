@@ -2,6 +2,7 @@
 #include "FactoryPatches.h"
 #include "KickBassDisplay.h"
 #include "ModulationDisplay.h"
+#include "SmartMacroDisplay.h"
 #include "PluginProcessor.h"
 #include "DSP/SpectrumAnalysis.h"
 #include "DSP/ThreeBandCrossover.h"
@@ -748,7 +749,7 @@ namespace reverseghast
                 const auto* loudness = dynamic_cast<LoudnessControls*> (getCurrentContentComponent());
                 display.showLoudness (loudness != nullptr, loudness != nullptr ? loudness->selectedGroup() : ControlGroup::eq1);
                 if (onTabChanged != nullptr)
-                    onTabChanged (name == "Kick & Bass" || name == "Modulation");
+                    onTabChanged (name == "Kick & Bass" || name == "Modulation" || name == "Smart Macros");
             }
 
             std::function<void (bool)> onTabChanged;
@@ -794,6 +795,7 @@ namespace reverseghast
                 tabs.addTab ("Loudness", juce::Colour (0xff303337), new LoudnessControls (processor.parameterState(), display), true);
                 tabs.addTab ("Kick & Bass", juce::Colour (0xff303337), new KickBassControls (processor), true);
                 tabs.addTab ("Modulation", juce::Colour (0xff303337), makeModulationEditor (processor), true);
+                tabs.addTab ("Smart Macros", juce::Colour (0xff303337), makeSmartMacroEditor (processor), true);
                 tabs.onTabChanged = [this] (bool kickPage)
                 {
                     display.setVisible (! kickPage);

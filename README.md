@@ -185,6 +185,56 @@ store both the base values and modulation settings.
 | Rhythmic Distortion | Swung steps move drive and recovery, and the preview follower shapes ducking |
 | Neuro Reverse | Multi-stage envelope and pulse LFO move cutoff, pulse width and harmonics, with mod wheel controlling width |
 
+## Smart Macros
+
+Open **Smart Macros** and load a **Macro Focus** factory patch. The nine
+signature controls are MASS, RAGE, SUB FORCE, GRIND, PRESSURE, WIDTH,
+DARKNESS, PUNCH and DESTRUCT. The four User controls each take up to 12
+mappings. Double-click a knob to zero its base value. The readout below the
+knob includes internal modulation. DAWs can automate all 13 macro bases.
+
+The six profiles are **Classic Hardstyle**, **Modern Hardtechno**,
+**Industrial**, **Dark Warehouse**, **Clean and Heavy** and **Experimental**.
+Selecting a profile loads its signature mappings and preserves the 13 macro
+bases, the user mappings and the underlying DSP settings. Processor bypass,
+algorithm and oversampling remain explicit patch settings. To hear a macro
+over an existing patch, enable the relevant processor and choose its
+algorithm on the corresponding DSP page.
+
+On **Mappings**, choose a macro, choose a destination and click **Add**.
+Depth and Invert control direction and strength. Set the contribution
+range in the destination's units, or in octaves for a frequency. The
+destination min/max limit movement from the base. Activation sets the
+point at which that mapping begins. Choose Custom breakpoints to draw
+the response with the same mouse gestures as the Modulation curves.
+Each mapping can be bypassed or removed. **Factory mapping** resets the
+selected macro, and **Copy mappings** and **Paste mappings** move a complete
+set between controls or instances. The readouts show the base, effective
+value, selected mapping target, smoothed aggregate macro offset and total
+effective change. Use **Modulation > Matrix** to assign an internal source
+to any macro.
+
+**Randomize and Mutate** takes a scope, seed, amount or variation intensity,
+and optional preserve switches. Lock individual parameters or whole
+sections from their selectors. A holds the starting sound and B holds
+the generated sound. **Undo mutation** recalls the state before the last
+mutation. For repeatable comparisons use the same starting patch, seed,
+scopes, locks and preserve switches. The live RMS, peak and limiter
+readouts help match levels while comparing.
+
+Each Macro Focus patch uses one mid-to-high macro setting over a shared
+protected-sub chain. Begin with MIDI note 45 and bring the focused control
+down to zero to compare. The six combined patches cover these settings.
+
+| Factory patch | Macro emphasis |
+| --- | --- |
+| Heavy Industrial Reverse | GRIND and RAGE over MASS, PRESSURE and progressive DESTRUCT |
+| Dark Warehouse Pressure | DARKNESS and PRESSURE with low-mid body and stereo motion |
+| Classic Hardstyle Drive | MASS and RAGE with reverse-stage PUNCH |
+| Massive Clean Sub | SUB FORCE with low-band rebuild and modest MASS |
+| Neuro Industrial Reverse | LFO-driven GRIND and mod-wheel WIDTH |
+| Extreme Destruction | Near-maximum DESTRUCT with explicit sample-rate reduction and final peak protection |
+
 ## Build and test
 
 Use CMake 3.22 or newer and a shared [JUCE 8.0.14](https://github.com/juce-framework/JUCE/tree/8.0.14)
@@ -202,6 +252,7 @@ ctest --test-dir build -C Release --output-on-failure
 .\build\Release\ReverseGhastTests.exe --phase04-benchmark
 .\build\Release\ReverseGhastTests.exe --phase05-benchmark
 .\build\Release\ReverseGhastTests.exe --phase06-benchmark
+.\build\Release\ReverseGhastTests.exe --phase07-benchmark
 ```
 
 On macOS, use Xcode and provide your local JUCE path.

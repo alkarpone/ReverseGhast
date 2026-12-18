@@ -118,7 +118,7 @@ namespace reverseghast
         using mod::Target;
         using mod::Update;
         using Input = dsp::DistortionEngine;
-        modulation.begin (clock);
+        modulation.begin (clock, &parameterReader);
         const auto effective = parameterReader.withModulation (modulation);
         const auto routed = [&] (std::initializer_list<P> list)
         {
@@ -388,7 +388,9 @@ namespace reverseghast
     {
         auto state = parameters.copyState();
         const auto path = kick.samples().path();
-        state.appendChild (modulation.configuration().save(), nullptr);
+        const auto configuration = modulation.configuration();
+        state.appendChild (configuration.save(), nullptr);
+        state.appendChild (configuration.smartMacros.save(), nullptr);
         if (path.isNotEmpty()) state.setProperty (samplePathProperty, path, nullptr);
         else state.removeProperty (samplePathProperty, nullptr);
         if (const auto xml = state.createXml())
@@ -401,11 +403,16 @@ namespace reverseghast
             if (xml->hasTagName (stateType))
             {
                 auto state = juce::ValueTree::fromXml (*xml);
+                variation.clear();
                 kick.samples().load (state.getProperty (samplePathProperty).toString());
                 const auto modState = state.getChildWithName (mod::Config::stateType);
-                modulation.replace (mod::Config::load (modState), true);
+                const auto macroState = state.getChildWithName (smart::Config::stateType);
+                auto configuration = mod::Config::load (modState);
+                configuration.smartMacros = smart::Config::load (macroState);
                 if (modState.isValid()) state.removeChild (modState, nullptr);
+                if (macroState.isValid()) state.removeChild (macroState, nullptr);
                 parameters.replaceState (completeParameterState (state));
+                modulation.replace (std::move (configuration), true);
             }
     }
 }

@@ -76,6 +76,13 @@ namespace reverseghast::dsp
         void process (StereoChunk&, int count, const ExciterSettings&) noexcept;
 
     private:
+        static constexpr int filterInterval = 16;
+        struct OutputFilters
+        {
+            int offset;
+            BiquadCoefficients tone, protection;
+        };
+        std::array<OutputFilters, (DistortionEngine::chunkSize + filterInterval - 1) / filterInterval> outputChanges;
         OversampledStereo oversampled { 1 };
         FixedDelay<Stereo> dryDelay;
         StereoChunk dry;

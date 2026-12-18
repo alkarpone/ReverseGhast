@@ -206,6 +206,71 @@ namespace reverseghast
                 { P::exBypass, 0 }, { P::imBypass, 0 }, { P::voiceOutput, -17 }, { P::liBypass, 0 }
             } }
         };
+
+        static_assert (std::size (patches) == firstMacroFactoryPatch);
+
+        // All Phase 07 demonstrations share a protected signal path. The
+        // macros move its continuous settings while the selected patch owns
+        // algorithm, oversampling and bypass choices.
+        constexpr Setting macroCarrier[] {
+            { P::oscAVoices, 3 }, { P::oscADetune, 12 }, { P::oscASpread, 13 },
+            { P::oscBLevel, 24 }, { P::oscBVoices, 3 }, { P::oscBDetune, 15 }, { P::oscBSpread, 18 },
+            { P::subLevel, 33 }, { P::ampRise, 174 }, { P::ampSustain, 62 }, { P::filterCutoff, 2680 },
+            { P::distBypass, 0 }, { P::distOversampling, 1 }, { P::distSubMode, 1 },
+            { P::distAuto, 1 }, { P::distStrength, 55 }, { P::distMax, 3 },
+            { P::distLowABypass, 0 }, { P::distLowAAlgorithm, mode (A::tape) }, { P::distLowADrive, 3 }, { P::distLowAMix, 28 },
+            { P::distMidABypass, 0 }, { P::distMidAAlgorithm, mode (A::tube) }, { P::distMidADrive, 4 }, { P::distMidAMix, 51 },
+            { P::distMidBBypass, 0 }, { P::distMidBAlgorithm, mode (A::wavefold) }, { P::distMidBDrive, 3 },
+            { P::distMidBShape, 26 }, { P::distMidBMix, 8 }, { P::distMidBOutput, -3 },
+            { P::distHighABypass, 0 }, { P::distHighAAlgorithm, mode (A::diode) }, { P::distHighADrive, 4 }, { P::distHighAMix, 39 },
+            { P::distHighBBypass, 0 }, { P::distHighBAlgorithm, mode (A::crush) }, { P::distHighBDrive, 1 },
+            { P::distHighBShape, 17 }, { P::distHighBMix, 0 },
+            { P::distGlobalBypass, 0 }, { P::distGlobalAlgorithm, mode (A::asymmetric) },
+            { P::distGlobalDrive, 1.5f }, { P::distGlobalMix, 0 }, { P::distGlobalOutput, -2 },
+            { P::distPostLs, 1 }, { P::distPostLsHz, 178 }, { P::distPostMid, 1 }, { P::distPostMidHz, 760 },
+            { P::distPostHs, 1 }, { P::distPostHsHz, 3100 },
+            { P::eqBypass, 0 }, { P::eq3Enable, 1 },
+            { P::mbBypass, 0 }, { P::mbLMix, 24 }, { P::mbMMix, 21 }, { P::mbHMix, 20 },
+            { P::mbMThreshold, -23 }, { P::mbHThreshold, -23 },
+            { P::glBypass, 0 }, { P::glMix, 20 }, { P::glThreshold, -25 },
+            { P::trBypass, 0 }, { P::trMode, 1 }, { P::trMix, 60 },
+            { P::exBypass, 0 }, { P::exAmount, 14 }, { P::exMix, 66 },
+            { P::imBypass, 0 }, { P::imLow, 36 },
+            { P::clBypass, 0 }, { P::clThreshold, -4 }, { P::clCeiling, -2 }, { P::liBypass, 0 },
+            { P::liCeiling, -1.5f }, { P::voiceOutput, -10 }
+        };
+
+        using Profile = smart::Profile;
+        struct MacroPatch { Patch patch; Profile profile; };
+        const MacroPatch macroPatches[] {
+            { { "Macro Focus - MASS", { { P::macroMass, 68 } } }, Profile::classic },
+            { { "Macro Focus - RAGE", { { P::macroRage, 66 } } }, Profile::modern },
+            { { "Macro Focus - SUB FORCE", { { P::macroSubForce, 74 } } }, Profile::clean },
+            { { "Macro Focus - GRIND", { { P::macroGrind, 70 } } }, Profile::industrial },
+            { { "Macro Focus - PRESSURE", { { P::macroPressure, 69 } } }, Profile::modern },
+            { { "Macro Focus - WIDTH", { { P::macroWidth, 74 } } }, Profile::classic },
+            { { "Macro Focus - DARKNESS", { { P::macroDarkness, 61 } } }, Profile::warehouse },
+            { { "Macro Focus - PUNCH", { { P::macroPunch, 72 }, { P::kBypass, 0 }, { P::kTrigger, 2 }, { P::kDepth, 48 },
+                                          { P::kAttack, 6 }, { P::kHold, 12 }, { P::kRecovery, 62 } } }, Profile::classic },
+            { { "Macro Focus - DESTRUCT", { { P::macroDestruct, 77 } } }, Profile::experimental },
+            { { "Heavy Industrial Reverse", { { P::macroMass, 54 }, { P::macroGrind, 75 }, { P::macroRage, 70 },
+                                              { P::macroPressure, 43 }, { P::macroDestruct, 56 }, { P::ampSustain, 70 } } }, Profile::industrial },
+            { { "Dark Warehouse Pressure", { { P::macroDarkness, 76 }, { P::macroPressure, 81 }, { P::macroMass, 38 },
+                                             { P::macroWidth, 42 }, { P::ampRise, 204 }, { P::voiceOutput, -8 } } }, Profile::warehouse },
+            { { "Classic Hardstyle Drive", { { P::macroMass, 57 }, { P::macroRage, 58 }, { P::macroPunch, 64 },
+                                             { P::pitchAmount, -5 }, { P::pitchDuration, 68 } } }, Profile::classic },
+            { { "Massive Clean Sub", { { P::macroSubForce, 90 }, { P::macroMass, 54 }, { P::macroDarkness, 31 },
+                                       { P::distSubMode, 2 }, { P::oscBLevel, 16 }, { P::distMidAMix, 31 } } }, Profile::clean },
+            { { "Neuro Industrial Reverse", { { P::macroGrind, 66 }, { P::macroWidth, 57 }, { P::macroRage, 58 },
+                                              { P::macroSubForce, 37 }, { P::oscAWave, 4 },
+                                              { P::filterEnvelope, 0.65f }, { P::filterResonance, 1.3f } } }, Profile::industrial },
+            { { "Extreme Destruction", { { P::macroDestruct, 98 }, { P::macroRage, 82 }, { P::macroGrind, 84 },
+                                         { P::macroPressure, 68 }, { P::distHighBAlgorithm, mode (A::reduce) },
+                                         { P::distOversampling, 2 }, { P::distMidADrive, 8 },
+                                         { P::voiceOutput, -9 } } }, Profile::experimental }
+        };
+
+        constexpr auto patchCount = static_cast<int> (std::size (patches) + std::size (macroPatches));
     }
 
     juce::StringArray factoryPatchNames()
@@ -213,38 +278,34 @@ namespace reverseghast
         juce::StringArray names;
         for (const auto& patch : patches)
             names.add (patch.name);
+        for (const auto& preset : macroPatches)
+            names.add (preset.patch.name);
         return names;
     }
 
     void loadFactoryPatch (juce::AudioProcessorValueTreeState& state, int patchIndex)
     {
-        if (! juce::isPositiveAndBelow (patchIndex, static_cast<int> (std::size (patches))))
+        if (! juce::isPositiveAndBelow (patchIndex, patchCount))
             return;
 
         std::array<float, parameterCount> values;
         for (size_t i = 0; i < values.size(); ++i)
             values[i] = specFor (static_cast<Param> (i)).initial;
-        for (const auto& setting : patches[patchIndex].settings)
+        const auto macros = patchIndex >= firstMacroFactoryPatch;
+        if (macros)
+            for (const auto& setting : macroCarrier)
+                values[static_cast<size_t> (setting.parameter)] = setting.value;
+        const auto& patch = macros ? macroPatches[patchIndex - firstMacroFactoryPatch].patch : patches[patchIndex];
+        for (const auto& setting : patch.settings)
             values[static_cast<size_t> (setting.parameter)] = setting.value;
-
-        for (size_t i = 0; i < values.size(); ++i)
-        {
-            const auto& spec = specFor (static_cast<Param> (i));
-            auto* parameter = state.getParameter (spec.id);
-            const auto value = parameter->convertTo0to1 (values[i]);
-            if (parameter->getValue() != value)
-            {
-                parameter->beginChangeGesture();
-                parameter->setValueNotifyingHost (value);
-                parameter->endChangeGesture();
-            }
-        }
+        applyParameterValues (state, values);
     }
 
     void loadFactoryPatch (PluginProcessor& processor, int patchIndex)
     {
-        if (! juce::isPositiveAndBelow (patchIndex, static_cast<int> (std::size (patches))))
+        if (! juce::isPositiveAndBelow (patchIndex, patchCount))
             return;
+        processor.patchVariation().clear();
         loadFactoryPatch (processor.parameterState(), patchIndex);
         processor.kickBass().samples().load ({});
         mod::Config config;
@@ -258,6 +319,19 @@ namespace reverseghast
             r.polarity = polarity;
             config.add (r);
         };
+        if (patchIndex >= firstMacroFactoryPatch)
+        {
+            const auto index = patchIndex - firstMacroFactoryPatch;
+            config.smartMacros.selectProfile (macroPatches[index].profile);
+            if (index == 13)
+            {
+                s.lfos[0].rate.hz = 1.25f;
+                s.lfos[0].waveform = mod::triangle;
+                s.lfos[0].trigger = mod::midi;
+                route (0, P::macroGrind, 0.3f);
+                route (mod::midiFirst + mod::wheel, P::macroWidth, 0.27f);
+            }
+        }
         switch (patchIndex - (static_cast<int> (std::size (patches)) - 6))
         {
             case 0:

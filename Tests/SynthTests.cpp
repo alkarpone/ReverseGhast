@@ -480,11 +480,13 @@ namespace
 
         const std::vector<Event> notes { { 0, juce::MidiMessage::noteOn (1, 45, 1.0f) } };
         const auto names = factoryPatchNames();
-        require (names.size() == 29, "Factory patches are missing");
+        require (names.size() == firstMacroFactoryPatch + 15, "Factory patches are missing");
         Signal previous;
         std::array<double, 2> lowestPatchRms { 1.0, 1.0 }, highestPatchRms {};
         auto preLimiterPeak = 0.0f;
         auto modulatedPreLimiterPeak = 0.0f;
+        auto macroPreLimiterPeak = 0.0f;
+        double lowestMacroRms = 1, highestMacroRms = 0;
         for (int i = 0; i < names.size(); ++i)
         {
             loadFactoryPatch (processor, i);
@@ -500,8 +502,18 @@ namespace
             require (peakLevel > 0.025f && peakLevel < 0.85f && original != previous,
                      "Factory patch was silent, too loud or duplicated");
             previous = original;
-            if (i >= names.size() - 6)
+            if (i >= firstMacroFactoryPatch - 6 && i < firstMacroFactoryPatch)
                 modulatedPreLimiterPeak = std::max (modulatedPreLimiterPeak, processor.loudnessLevels().limiterInputPeak);
+            if (i >= firstMacroFactoryPatch)
+            {
+                double energy = 0;
+                for (auto sample : original) energy += sample * static_cast<double> (sample);
+                const auto average = std::sqrt (energy / original.size());
+                lowestMacroRms = std::min (lowestMacroRms, average);
+                highestMacroRms = std::max (highestMacroRms, average);
+                macroPreLimiterPeak = std::max (macroPreLimiterPeak, processor.loudnessLevels().limiterInputPeak);
+                std::cout << names[i] << ": " << 20 * std::log10 (average) << " dBFS RMS\n";
+            }
             if (i >= 5 && i < 17)
             {
                 const auto group = i < 11 ? 0u : 1u;
@@ -538,6 +550,10 @@ namespace
         require (preLimiterPeak < 0.85f, "Phase 04 patches leave too little headroom before the limiter.");
         std::cout << "Phase 06 peak into limiter: " << modulatedPreLimiterPeak << " FS\n";
         require (modulatedPreLimiterPeak < 0.85f, "Phase 06 patches leave too little headroom before the limiter.");
+        const auto macroSpread = 20 * std::log10 (highestMacroRms / lowestMacroRms);
+        std::cout << "Phase 07 factory RMS spread on MIDI 45: " << macroSpread
+                  << " dB, maximum peak into limiter: " << macroPreLimiterPeak << " FS\n";
+        require (macroSpread < 6 && macroPreLimiterPeak < 0.85f, "Phase 07 factory patch gain staging");
         juce::XmlElement legacy ("ReverseGhastState");
         juce::MemoryBlock state;
         juce::AudioProcessor::copyXmlToBinary (legacy, state);

@@ -67,6 +67,7 @@ namespace reverseghast::dsp
         fresh = false;
         running = run;
 
+        int changes = 0;
         for (int i = 0; i < count; ++i)
         {
             dry[i] = dryDelay.next (x[i]);
@@ -77,18 +78,21 @@ namespace reverseghast::dsp
             }
             if (control == 0)
             {
-                const auto lo = low.skip (16);
-                const std::array hz { lo, std::max (lo * 1.12f, high.skip (16)), cutoff.skip (16) };
+                const auto lo = low.skip (filterInterval);
+                const std::array hz { lo, std::max (lo * 1.12f, high.skip (filterInterval)), cutoff.skip (filterInterval) };
                 if (hz != previousHz)
                 {
                     bandHigh = BiquadCoefficients::make (ToneFilter::highPass, rate, hz[0], 0.7071);
                     bandLow = BiquadCoefficients::make (ToneFilter::lowPass, rate, hz[1], 0.7071);
-                    tone = BiquadCoefficients::make (ToneFilter::lowPass, rate, hz[2], 0.7071);
-                    protection = BiquadCoefficients::make (ToneFilter::highPass, rate, std::max (125.0f, hz[0] * 0.65f), 0.7071);
+                    // Output filtering happens after oversampling. Keep its
+                    // coefficient changes aligned to the same input offsets.
+                    outputChanges[changes++] = { i,
+                        BiquadCoefficients::make (ToneFilter::lowPass, rate, hz[2], 0.7071),
+                        BiquadCoefficients::make (ToneFilter::highPass, rate, std::max (125.0f, hz[0] * 0.65f), 0.7071) };
                     previousHz = hz;
                 }
             }
-            control = (control + 1) % 16;
+            control = (control + 1) % filterInterval;
             oversampled.data[0][i] = bandLowHistory[0].next (bandHighHistory[0].next (x[i].left, bandHigh), bandLow);
             oversampled.data[1][i] = bandLowHistory[1].next (bandHighHistory[1].next (x[i].right, bandHigh), bandLow);
         }
@@ -106,8 +110,15 @@ namespace reverseghast::dsp
             };
             return Stereo { synthesize (in.left), synthesize (in.right) };
         });
+        int nextChange = 0;
         for (int i = 0; i < count; ++i)
         {
+            if (nextChange < changes && outputChanges[nextChange].offset == i)
+            {
+                tone = outputChanges[nextChange].tone;
+                protection = outputChanges[nextChange].protection;
+                ++nextChange;
+            }
             const auto strength = amount.getNextValue(), trim = output.getNextValue(), weight = wet.getNextValue();
             const auto l = toneHistory[0].next (protectionHistory[0].next (oversampled.data[0][i], protection), tone);
             const auto r = toneHistory[1].next (protectionHistory[1].next (oversampled.data[1][i], protection), tone);

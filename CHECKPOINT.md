@@ -1,3 +1,69 @@
+# Phase 07 checkpoint
+
+## Exploration and integration
+
+- Verified checkout `d6b181b26b4a781bbadec235399b03076dacd8b8` and preserved
+  the existing Phase 06 checkpoint edits. Graphify MCP and a local Graphify
+  CLI/index were unavailable. The Phase 06 checkpoint records promotion of
+  the checkout SHA. Zero live Graphify calls were possible and there is no
+  measured Graphify token usage for this phase.
+- Verified the destination registry, snapshot exchange, voice controls and
+  event latches, kick ducking, protected sub routing, gain matching, dynamics
+  and peak limiter, plus development UI and host state in source. PhaseScar
+  is outside the working tree and the build uses shared JUCE at `A:/JUCE`.
+- Added the Smart Macro parameter IDs, profile mapping data and bounded
+  contribution evaluation to `SynthParameters`, `SmartMacros`, `Modulation`
+  and `PluginProcessor`. The first engine build through `ReverseGhastTests`
+  compiled on Windows x64 Release with Visual Studio 2026.
+- Added `PatchVariation`, `SmartMacroDisplay`, the shared breakpoint editor
+  `CurveCanvas.h`, and 15 additions to `FactoryPatches`. The macro layer reuses
+  the Phase 06 source bank, per-destination registry and publication
+  mechanism. It controls existing stages and uses normal DSP ramps, gain
+  matching, clipper and limiter.
+- The initial patch loudness run exposed chunk-dependent exciter tone
+  under DARKNESS. `DSP/LoudnessOutput.*` now applies output-filter changes at
+  their original sample offsets using bounded chunk storage. All 44 factory
+  patches then rendered identically after state restoration with a changed
+  host block partition. Factory macro gains were checked against held MIDI 45.
+
+## Verification
+
+- Built `ReverseGhastTests`, `ReverseGhast_VST3` with module metadata and
+  `ReverseGhast_Standalone` for Windows x64 Release using Visual Studio 2026
+  and the shared JUCE checkout. CTest passed 1/1 in 7.71 seconds.
+- `Tests/SmartMacroTests.cpp` exercises the five curves, threshold and
+  directional bounds, shared-destination summation, LFO and MIDI inputs,
+  host bases versus effective values, event latching, follower-cycle checks,
+  mapping removal and profile slews, state and user names, seeds and locks,
+  A/B, undo, legacy neutrality, concurrent snapshot replacement and editor
+  painting. Audio fixtures stress combined macros, reverse buildup, stereo
+  correlation and clean mono sub at 44.1, 48 and 96 kHz with processor
+  blocks of 1, 17, 127, 128, 257, 511 and 1,024 samples.
+- The 15 Phase 07 presets measured a 3.45 dB RMS spread and a maximum
+  measured peak of 0.192 FS into the limiter on the held-note fixture.
+- The VST3 SDK host passed MIDI onset/release, isolation and latency with
+  disabled, mono and stereo sidechains at 44.1, 48 and 96 kHz. Latencies
+  were 616, 655 and 1,135 samples. Pluginval passed strictness 10, including
+  editor lifecycle, automation, state and parameter fuzzing.
+- The callback benchmark used Windows Release on an AMD Ryzen 9 7950X,
+  stereo, 48 kHz, 128-sample blocks and 15,000 blocks per case. The same
+  active DSP chain took 201.59 microseconds per block (7.56% of real time)
+  at neutral and 264.34 microseconds per block (9.91%) with all 13 macro
+  controls mapped and 13 LFO routes active. Separate worker CPU is outside
+  the callback measurement. Validation logs are under
+  `build/validation-tools/phase07/`.
+- Updated `README.md`, `ARCHITECTURE.md` and `MIGRATION.md` with profile
+  behavior, update rates, summation limits and preset compatibility.
+
+## Pending checks and publication
+
+- Native DAW routing, Standalone audio-device playback, and macOS VST3,
+  AU and Standalone builds remain outside the Windows verification.
+- Next publication step after approval is to push the Phase 07 commit to
+  `origin/main`. The push triggers Graphify. Compare the promoted graph SHA
+  with the pushed commit and record the result. Live Phase 07 Graphify
+  token data is unavailable.
+
 # Phase 06 checkpoint
 
 ## Milestones

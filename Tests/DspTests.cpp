@@ -270,6 +270,8 @@ void testKickBass();
 void benchmarkKickBass();
 void testModulation();
 void benchmarkModulation();
+void testSmartMacros();
+void benchmarkSmartMacros();
 
 int main (int argc, char** argv)
 {
@@ -291,6 +293,11 @@ int main (int argc, char** argv)
             benchmarkModulation();
             return 0;
         }
+        if (argc > 1 && juce::String (argv[1]) == "--phase07-benchmark")
+        {
+            benchmarkSmartMacros();
+            return 0;
+        }
         testPhaser();
         testClipper();
         testAnalysis();
@@ -300,7 +307,8 @@ int main (int argc, char** argv)
         testLoudness();
         testKickBass();
         testModulation();
-        std::cout << "DSP, analysis, synthesis, distortion, loudness, kick/bass and modulation checks passed.\n";
+        testSmartMacros();
+        std::cout << "DSP, analysis, synthesis, distortion, loudness, kick/bass, modulation and Smart Macro checks passed.\n";
         return 0;
     }
     catch (const std::exception& error)

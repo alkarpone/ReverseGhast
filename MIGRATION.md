@@ -176,3 +176,24 @@ carry forward. The modulation child uses schema version 1 and stores source
 and destination string IDs. Earlier states start with an empty matrix.
 The six new built-in patches load their base parameter values and modulation
 together. Original factory patches clear the previous modulation setup.
+
+## Phase 07 macro presets
+
+The existing 521 APVTS IDs and their version hints carry forward. The 13
+new IDs use version hint 5 and neutral defaults. Their names as seen by
+the host stay stable. Custom User names appear in the editor. Older states
+load zero macro bases and conservative Classic Hardstyle mappings.
+
+The root adds a version 1 `SmartMacros` child for the profile, per-macro
+mapping lists, user names, randomization and mutation settings, seed and
+locks. A mapping uses the same APVTS destination ID as the existing matrix.
+Each curve stores its normalized breakpoints and segment tensions. Missing
+or unsupported macro configuration uses factory defaults. Invalid, removed
+or structural destinations are ignored and invalid numeric values are
+bounded. The existing `Modulation` schema stores incoming macro routes
+using those same new APVTS IDs. A/B and undo history are session-local.
+
+The 29 earlier patches retain their indices and clear the macro bases.
+The 15 appended sounds select their DSP topology explicitly, then load
+their macro values and profile. PhaseScar stays outside the change and
+the plugin's reported latency is unchanged.
